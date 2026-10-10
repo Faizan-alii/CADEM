@@ -1,0 +1,44 @@
+# CADEM Design System
+
+All visual values live in one file: `src/constants/theme.ts`. Components never hard-code colors, sizes or text styles.
+
+## Tokens
+
+- **colors**: brand (`black #000000`, `yellow #FFCC00`, `red #FF3333`), surfaces (`background`, `surface #111111`, `surfaceRaised #1C1C1C`), text (`textPrimary`, `textSecondary`, `textMuted`, `textOnYellow`), lines and states (`border`, `separator`, `disabledText`, `disabledSurface`, `focus`, `selected`).
+- **spacing**: xs 4, sm 8, md 16, lg 24, xl 32.
+- **radius**: sm 8, md 12, lg 16.
+- **sizing**: `touchTarget` 64, `indicator` 4, `border` 2.
+- **typography**: screenTitle 32, sectionTitle 22, body 18, supporting 16, buttonLabel 18, meta 14, navLabel 13.
+
+## Color rules
+
+- Black is the base. Yellow marks emphasis, the selected navigation item and primary calls to action.
+- Red is only for a real alert state (currently: "Synchronization is not available yet"). It is never decoration.
+- Meaning is never carried by color alone: every status has a text label, and the selected nav item also has a bar and bold label.
+
+## Contrast (WCAG ratios, computed from the exact colors)
+
+| Foreground on background | Ratio | Result |
+|---|---|---|
+| White on black | 21.00:1 | passes 7:1 |
+| White on surface / raised | 18.88:1 / 17.04:1 | passes |
+| textSecondary on black / surface | 14.88:1 / 13.38:1 | passes |
+| textMuted on black / surface / raised | 10.02:1 / 9.01:1 / 8.13:1 | passes |
+| Yellow on black / surface / raised | 13.89:1 / 12.49:1 / 11.27:1 | passes |
+| Black on yellow | 13.89:1 | passes |
+| Border #666666 on black (not text) | 3.66:1 | meets the 3:1 guideline for UI lines |
+| Red #FF3333 on black | 5.77:1 | **exception**: below 7:1, so red is used only as a marker (dot or border), never for body text |
+| White on red | 3.64:1 | **exception**: red is never used as a text background |
+| disabledText #7A7A7A on black | 4.89:1 | **exception**: disabled text is intentionally lower contrast; no disabled control exists yet |
+
+## Components (`src/components/`)
+
+- `Screen`: safe area (top and sides), vertical scrolling, standard padding.
+- `ScreenHeading`, `SectionHeading`: titles (exposed as headings for screen readers).
+- `StatusIndicator`: marker plus text, variants `info` (yellow) and `alert` (red).
+- `EmptyState`: dashed box with a title and message.
+- `ModuleCard`: dashboard entry, whole card is a 64 dp+ touch target.
+- `ModulePlaceholder`: Screen + heading + status + empty state for modules that are not built yet.
+- `NavItem`: one bottom-navigation item (64 dp touch target).
+
+Not created on purpose (not needed yet): primary and secondary buttons, inputs, icons.
