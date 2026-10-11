@@ -10,3 +10,14 @@
 4. **Text-only navigation labels, no icon package**. Icons can be added later if there is a clear need.
 5. **Dashboard cards navigate with `router.navigate`** instead of `Link asChild`, because a function style on a `Pressable` inside `Link asChild` was dropped (found in a browser test).
 6. **Short nav label "Sync"** for the Sync Center tab (screen title and accessibility label are "Sync Center") so five labels fit on a narrow phone.
+
+## Phase 03
+1. **Profile in SQLite, PIN verifier in SecureStore.** The profile is ordinary data and lives in `cadem.db` so Phase 04 adds tables to the same database instead of migrating. The verifier lives in Keystore-backed SecureStore, not in the SQLite file. Brought forward from Phase 04: only the database opener with migrations (`src/data/database.ts`, `schema.ts`) and one table, `local_profile`.
+2. **One local profile per device.** `slot INTEGER PRIMARY KEY CHECK (slot = 1)` makes a second profile impossible at database level. The table is named `local_profile` to separate it from future rescuer records.
+3. **PBKDF2-SHA256 via `@noble/hashes`.** `expo-crypto` only offers plain digests and random bytes. PBKDF2 is the lightest option in JavaScript; Argon2 and scrypt need much more memory. Trade-off: less resistant to GPU guessing than Argon2. **Tuned after a phone test:** 60,000 iterations took over a minute on the phone (about 1,000 iterations per second in Hermes), so the value is now 1,500 and a correct unlock re-hashes an older verifier with the current setting. Protection rests mainly on Keystore-backed SecureStore and the waiting time. A native PBKDF2 (development build) is the upgrade path.
+4. **Access gate in the root layout, not redirects.** `AccessGate` in `src/app/_layout.tsx` renders setup, lock, recovery or the app shell. Protected routes are never mounted while locked, so deep links and the back button cannot reach them. Setup and lock are components, not routes.
+5. **All rules in a plain TypeScript service** (`src/auth/authService.ts`) with injected storage, so it is testable without the app. `AuthProvider` is a thin React wrapper.
+6. **Partial setup is rolled back.** The verifier is saved first, then the profile; if the profile fails, the verifier is deleted. No profile means setup, whatever is in SecureStore.
+7. **Profile screen is a hidden tab trigger**, opened from the Dashboard, so the bar keeps five labels.
+8. **No in-app reset or delete.** See `docs/SECURITY_NOTES.md`.
+9. **Config plugins**: `expo install` added `expo-sqlite` and `expo-secure-store` to `app.json` plugins. They only matter for a development or release build, not for Expo Go.

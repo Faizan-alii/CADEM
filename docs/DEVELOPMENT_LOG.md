@@ -42,4 +42,39 @@ Tests actually run (in an assistant sandbox, NOT on the developer PC or phone):
 - Bugs found and fixed by these tests: cards lost their styling inside `Link asChild`; nav label was clipped and not centered.
 - Known limit: at 320 px wide the "Dashboard" label is clipped in the web render. On Android `adjustsFontSizeToFit` should shrink it, but this is unverified.
 - Lint: not run (the project has no ESLint configuration and adding it would add dependencies).
-- Physical Android phone: NOT tested for Phase 02 yet.
+- Physical Android phone: tested afterwards by the developer (see below).
+
+Phone test (developer, Expo Go on a physical Android phone):
+- A screenshot of the Dashboard confirms the layout: text clear of the status bar, bottom navigation above the gesture bar, "Dashboard" label fully visible with the yellow selected state, module cards styled correctly.
+- The developer reported the other four screens working; no screenshots were provided for them.
+- Observations (not defects in the app code): a round gear button at the top right is Expo Go's own developer-menu button and is not in the CADEM source. A white strip under the nav bar is the Android system navigation area; its color was not investigated.
+- Only one phone was tested, so other screen sizes remain untested.
+
+## Phase 03 — Rescuer profile, local PIN, offline access
+
+Scope: first-run setup, local profile (SQLite), PIN verifier (SecureStore, PBKDF2), lock screen with persistent throttling, manual and background lock, profile view/edit, change PIN. Not built: victims, incidents, inventory, QR, sync, backend, in-app reset.
+
+Dependencies added (4): `expo-sqlite ~57.0.4`, `expo-secure-store ~57.0.4`, `expo-crypto ~57.0.3` (all bundled with Expo Go SDK 57, installed with `npx expo install`) and `@noble/hashes ^2.4.0` (pure JavaScript PBKDF2; `expo-crypto` has no password hashing). `app.json` gained the two config plugins.
+
+Phase 04 work brought forward: only the database opener with migrations and the `local_profile` table.
+
+Files created: `src/constants/policy.ts`; `src/data/` (`types`, `schema`, `database`, `profileRepository`); `src/auth/` (`types`, `validation`, `lockout`, `authService`, `AuthProvider`); `src/security/` (`pinHash`, `pinStore`); `src/components/` (`Button`, `TextField`, `PinField`, `profile/ProfileForm`, `profile/ChangePinForm`); `src/screens/` (`SetupScreen`, `LockScreen`, `StatusScreen`); `src/app/profile.tsx`; `docs/SECURITY_NOTES.md`.
+Files modified: `src/app/_layout.tsx` (access gate), `src/app/index.tsx` (profile card), `src/components/Screen.tsx`, `package.json`, `package-lock.json`, `app.json`, README and docs.
+
+Tests actually run (assistant sandbox only; NOT on the phone):
+- `tsc --noEmit`: exit 0. Android bundle with the real native packages: built.
+- Node logic tests, 12 of 12 passed: validation, lockout schedule, real PBKDF2 hasher (salts differ, no PIN in verifier, matches an independent derivation), setup (invalid input saves nothing, normalization, double submission creates one profile, partial failure leaves nothing), unlock (counting, 30 s delay, throttle blocks the right PIN, delay survives a restart, counter reset), attempt saved before verification, crash and storage failure fail closed, change PIN (needs current PIN, failed save keeps old verifier), profile edit (id and created time stable).
+- Storage tests, 3 of 3 passed, plus a two-process restart test: real `pinStore` parsing against a fake SecureStore (malformed data rejected, unreadable counter fails safe) and the real database layer on an actual SQLite engine (migration, single-profile constraint, update, constraints, data survives a new process).
+- Browser UI test, 44 of 44 passed, on the web build at 360 px with sandbox-only localStorage stand-ins for the SQLite repository and SecureStore: setup validation, failed setup leaves nothing, no PIN in storage/console/URLs, restart shows the lock, deep links to /profile and /victims while locked show the lock, wrong PIN, 30 s wait that survives a reload and ends, blocked unlock during the wait, Phase 02 navigation after unlock, profile edit, change PIN (wrong current, failed save, success, old PIN fails), manual lock, browser back cannot bypass, background lock (web visibility event), recovery screen when PIN data is missing.
+- Bug found by these tests and fixed: the "Profile saved." message never showed because the form was remounted after saving.
+- Lint: not run (no ESLint config).
+
+Not verified: real SQLite and SecureStore on the phone, PBKDF2 unlock time in the phone's JavaScript engine (60,000 iterations is a starting value), Android keyboard behavior on the forms, Android background locking, offline airplane-mode test. These need the developer's phone.
+
+### Phase 03 — fix after the first phone test
+
+The developer reported that creating a PIN, unlocking and changing the PIN each took about a minute or more. Cause: PBKDF2 ran at about 1,000 iterations per second in the phone's JavaScript engine, so 60,000 iterations took over a minute (the first value was based on a faster Node measurement, 148 ms for 100,000). The rest of the UI was reported as fine.
+
+Change: `PBKDF2_ITERATIONS` 60,000 to 1,500. New `PinHasher.isCurrent`; a correct unlock re-hashes a verifier made with other settings (best effort, a failure keeps the old verifier). Expo Go has no faster option: `expo-crypto` digest is an asynchronous native call. Trade-off and upgrade path are in `docs/SECURITY_NOTES.md`.
+
+Tests rerun in the sandbox: `tsc` exit 0; Node logic tests 14 of 14 (two new: re-hash after unlock, failed re-hash keeps the old verifier and still unlocks); storage tests 3 of 3; browser UI test 44 of 44; Android bundle built; clean extraction of the ZIP with `npm ci`, `tsc` and bundle passed. The new unlock time on the phone is not yet measured.

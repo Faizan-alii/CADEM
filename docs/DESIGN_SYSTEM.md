@@ -40,5 +40,8 @@ All visual values live in one file: `src/constants/theme.ts`. Components never h
 - `ModuleCard`: dashboard entry, whole card is a 64 dp+ touch target.
 - `ModulePlaceholder`: Screen + heading + status + empty state for modules that are not built yet.
 - `NavItem`: one bottom-navigation item (64 dp touch target).
+- `Button`: primary (yellow) and secondary (outline), 64 dp tall, shows "Working..." and ignores taps while busy.
+- `TextField`: label, helper text and error. An error is a red bar plus white text, never red text.
+- `PinField`: masked numeric `TextField` that keeps digits only.
 
-Not created on purpose (not needed yet): primary and secondary buttons, inputs, icons.
+`Screen` gained `standalone` (protects the bottom edge when no nav bar is shown) and `keyboardAware`. Not created on purpose: icons.
