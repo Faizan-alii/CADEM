@@ -78,3 +78,20 @@ The developer reported that creating a PIN, unlocking and changing the PIN each 
 Change: `PBKDF2_ITERATIONS` 60,000 to 1,500. New `PinHasher.isCurrent`; a correct unlock re-hashes a verifier made with other settings (best effort, a failure keeps the old verifier). Expo Go has no faster option: `expo-crypto` digest is an asynchronous native call. Trade-off and upgrade path are in `docs/SECURITY_NOTES.md`.
 
 Tests rerun in the sandbox: `tsc` exit 0; Node logic tests 14 of 14 (two new: re-hash after unlock, failed re-hash keeps the old verifier and still unlocks); storage tests 3 of 3; browser UI test 44 of 44; Android bundle built; clean extraction of the ZIP with `npm ci`, `tsc` and bundle passed. The new unlock time on the phone is not yet measured.
+
+## Phase 04 — SQLite database foundation
+
+Scope: core schema, versioned migrations, typed models, repositories, integrity checks, tests and documentation. No victim, incident, inventory or sync screens.
+
+Starting point: Phase 03 already used SQLite (`cadem.db`, version 1, table `local_profile`), so the existing database was extended. No new dependency (`expo-sqlite` was installed in Phase 03); `package-lock.json` unchanged.
+
+Decisions: see `docs/ARCHITECTURE_DECISIONS.md` (profile becomes `users_rescuers` plus `device_profile`; old table kept; transactions on the main connection because `withExclusiveTransactionAsync` opens a new connection where foreign keys are off).
+
+Files created: `src/data/` (`models`, `errors`, `ids`, `validation`, `incidentRepository`, `victimRepository`, `inventoryRepository`); `tests/` (3 test files, runner, 3 fakes, tsconfig); `docs/DATABASE_SCHEMA.md`.
+Files modified: `src/data/schema.ts` (migrations as objects, migration 2 added; migration 1 SQL byte-identical), `src/data/database.ts`, `src/data/profileRepository.ts`, `src/app/profile.tsx` (one "Local database" status row), `package.json` (two scripts), `tsconfig.json` (excludes `tests`), `.gitignore`, README and docs.
+
+Tests actually run (assistant sandbox, Node's SQLite engine; NOT on the phone): `npm run test:db`, 35 test steps, all passed (12 database tests; 13 auth tests covering Phase 03 rules and an integration run on the new database; restart in a second process; migration from a real Phase 03 database with a profile, without a profile, with a malformed profile (rolled back), and a guard on migration 1). The suite was checked by deliberately breaking the code three ways (negative-quantity rule removed, profile copy removed, transaction removed): each break made tests fail, and the originals were restored and rerun. `tsc` passed for the app and for the tests. Android bundle built with the real `expo-sqlite`. Browser UI regression for Phases 02 and 03: 45 of 45 (SQLite and SecureStore replaced by sandbox-only stand-ins). Clean extraction of the ZIP with `npm ci`, both type checks, the full test suite and an Android bundle: passed.
+
+Bugs found by the tests: none in the new code on the first run. Design problem found by reading `expo-sqlite`: exclusive transactions use a new connection (foreign keys off), which led to decision 4.
+
+Not verified: the migration and foreign-key behavior on the phone's SQLite, wording of SQLite error messages on Android (used to classify errors), `npm run test:db` on Windows. These need the developer's phone and PC.

@@ -49,12 +49,31 @@ Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
 - [x] Phase 02 navigation works after unlocking
 - [x] TypeScript passes; Android bundle builds; no dependency beyond the four approved
 
-Still to do on the developer side (phone):
-- [ ] Setup, unlock, lock and restart on the phone with real SQLite and SecureStore
-- [ ] Airplane-mode check of setup and unlock
-- [ ] Switch to another app and back: PIN asked again
-- [ ] Unlock, create PIN and change PIN each take only a few seconds on the phone (the first version took over a minute; now 1,500 iterations)
-- [ ] Forms are usable with the Android keyboard open
-- [ ] Upload the finished phase to GitHub
+Phone testing (developer-reported): the developer tested Phase 03 on the phone, reported that everything works (after the unlock speed fix) and approved Phase 03. The individual items (airplane mode, background lock, keyboard, exact unlock time) were not reported one by one.
 
 Not applicable: lint (no ESLint config).
+
+## Phase 04 — SQLite database foundation
+
+Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Fresh database initializes; schema version 2 recorded; all tables and indexes exist; foreign keys active
+- [x] Initialization is repeatable and never erases records (same process and new process)
+- [x] Primary keys, duplicate ids, required values, enums, ranges, closed_at rule and DECEASED rule enforced
+- [x] Negative quantities and negative minimum stock rejected; supply name plus unit unique
+- [x] Foreign keys enforced; optional incident for a victim allowed; deletes restricted, no cascade
+- [x] Repositories create, read, list, update and delete test records; invalid input fails safely with clear errors
+- [x] Transactions roll back completely; second device profile leaves nothing behind
+- [x] Migration 1 to 2 keeps the Phase 03 profile (same id and timestamps); empty database upgrades; failing migration rolls back and is reported
+- [x] Phase 03 PIN, lock and profile rules still pass (13 tests, plus integration on the new database); Phase 02/03 browser UI test 45 of 45
+- [x] The PIN and verifier never reach the database
+- [x] Data layer has no network code; TypeScript passes for the app and for the tests; Android bundle builds
+- [x] No new dependencies
+
+Still to do on the developer side (phone):
+- [ ] First start after the update: profile still there, no need to set up again
+- [ ] Profile screen shows "Schema version 2, foreign keys on"
+- [ ] Restart the app: still the same
+- [ ] Optional: run `npm run test:db` on the PC (untested on Windows)
+- [ ] Upload the finished phase to GitHub
+
+Not applicable: lint (no ESLint config). Not built on purpose: victim, incident, inventory and sync screens.

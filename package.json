@@ -40,7 +40,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test:db": "node tests/run.mjs",
+    "typecheck:tests": "tsc -p tests/tsconfig.json"
   },
   "private": true
 }

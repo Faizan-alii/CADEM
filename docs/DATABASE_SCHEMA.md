@@ -1,0 +1,75 @@
+# Database Schema (Phase 04)
+
+Local SQLite database, one file, fully offline. Nothing here talks to a network.
+
+## Location and opening
+
+- File name `cadem.db`, created by `expo-sqlite` in the app's private storage on the phone (not in the project folder, so it never reaches GitHub).
+- `getDatabase()` in `src/data/database.ts` opens it once, runs `PRAGMA foreign_keys = ON` and checks it is really on, applies pending migrations, then runs integrity checks. A failed attempt is not cached, so retry works. It never deletes or resets data.
+- Every repository call goes through `withDatabase()` or `withTransaction()`, which run one at a time. Reason: `withExclusiveTransactionAsync` in `expo-sqlite` opens a NEW connection, and SQLite foreign keys are a per-connection setting (off by default), so they would be off inside it. `withTransaction()` uses the main connection instead, and the queue stops unrelated queries from joining a transaction.
+
+## Versions and migrations
+
+- Version = `PRAGMA user_version`. The list `MIGRATIONS` in `src/data/schema.ts` is ordered: entry 0 builds version 1, entry 1 moves 1 to 2.
+- Each migration runs in one transaction together with its version bump: all of it, or none of it. A failure is reported as `DataError("migration")` and the database stays at the old version.
+- Add a change by appending a new entry. Never edit a shipped entry (a test checks the hash of migration 1).
+- A database newer than the app is refused, not touched.
+
+| Version | Phase | Content |
+|---|---|---|
+| 1 | 03 | `local_profile` (one row: the device owner) |
+| 2 | 04 | `users_rescuers`, `device_profile`, `emergency_incidents`, `victims_casualties`, `inventory_supplies`, indexes |
+
+Migration 2 copies the Phase 03 profile into `users_rescuers` (same id) and links it in `device_profile`. `local_profile` is kept as it was and is no longer read. Dropping it can be a later migration once it is certain nothing is lost.
+
+## Conventions
+
+- **Ids**: random UUID text, created on the creating device (`expo-crypto`), so ids stay unique across devices for later sync.
+- **Timestamps**: UTC text `YYYY-MM-DDTHH:MM:SS.sssZ` (JavaScript `toISOString()`). Every timestamp column has a CHECK on that shape.
+- **Quantities**: whole numbers (`INTEGER`), never negative; `unit` is free text such as "box". Fractions are not supported; pick a smaller unit (ml instead of litres).
+- **Deleting**: all foreign keys are `ON DELETE RESTRICT`, so nothing is ever deleted by cascade. The repositories' `delete...` functions exist for test clean-up only; no screen uses them.
+
+## Tables
+
+`users_rescuers` (all rescuers; the device owner is one of them)
+`id` PK, `display_name` not blank, `role` optional, `created_at`, `updated_at`.
+
+`device_profile` (which rescuer owns this device; max one row)
+`slot` PK = 1, `rescuer_id` unique, FK to `users_rescuers`. The PIN is NOT stored here or anywhere in SQLite; it stays in SecureStore (see `SECURITY_NOTES.md`).
+
+`emergency_incidents`
+`id` PK, `title` not blank, `description` optional, `status` OPEN / IN_PROGRESS / CLOSED, `reported_by` FK rescuer (required), `created_at`, `updated_at`, `closed_at`. Rule: `closed_at` is set exactly when status is CLOSED.
+
+`victims_casualties`
+`id` PK, `incident_id` FK incident (optional: a victim may be unassigned), `label` optional name or temporary label, `age_years` optional 0 to 120, `triage_priority` IMMEDIATE / URGENT / DELAYED / DECEASED, `status` REGISTERED / IN_CARE / TRANSFERRED / CLOSED, `notes` optional up to 500 characters, `created_by` FK rescuer (required), `created_at`, `updated_at`.
+Triage priority and record status are different things. DECEASED is a final classification, not a severity level: a DECEASED record can never be IN_CARE (CHECK constraint and repository rule).
+
+`inventory_supplies`
+`id` PK, `name`, `quantity` >= 0, `unit`, `min_stock` >= 0 (default 0), `updated_by` FK rescuer (optional), `updated_at`. Unique on name plus unit, ignoring letter case.
+
+## Indexes (only for plausible queries)
+
+`idx_incidents_status`, `idx_victims_incident`, `idx_victims_triage_status`, `uq_inventory_name_unit`. Foreign-key columns `created_by`, `reported_by`, `updated_by` are not indexed on purpose: the tables are small and rescuers are rarely deleted.
+
+## Data access (`src/data/`)
+
+`profileRepository` (used by the Phase 03 login flow), `incidentRepository`, `victimRepository`, `inventoryRepository`: create, get, list (default limit 100, maximum 500), update (only listed fields), delete (tests only). All SQL is parameterized; input is checked before SQL (`validation.ts`); rows are checked when read (unknown enum values raise `invalid-data`). `models.ts` holds the types and enum lists. No screen uses the new repositories yet.
+
+## Errors (`errors.ts`)
+
+`DataError` has a `code` (`open`, `migration`, `integrity`, `invalid-input`, `invalid-data`, `not-found`, `unique`, `foreign-key`, `constraint`, `query`), a developer `message` without record contents, and a short safe `userMessage`. Rule violations are recognized from SQLite's message text; this was tested against Node's SQLite engine, not yet on the phone. Nothing is logged.
+
+## Integrity checks
+
+At every start, after migrations: `PRAGMA quick_check` and `PRAGMA foreign_key_check`. If either fails the app shows the storage-problem screen and changes nothing. There is no automatic repair; a damaged file would have to be restored from a copy or cleared with the app storage (which deletes local data).
+
+## How to verify
+
+- Phone: Dashboard, "Open profile": the "Local database" row should read "Schema version 2, foreign keys on". The app also starts and unlocks normally.
+- Computer: `npm run test:db` (Node 22.13 or newer; needs internet once so `npx` can fetch esbuild). It runs the schema, constraint, repository, transaction, restart, upgrade and rollback tests against a real SQLite engine with a stand-in for `expo-sqlite`. `npm run typecheck:tests` type-checks the tests.
+
+## Known limits
+
+- Tests run on Node's SQLite, not on the phone's. Error-message wording and `PRAGMA` behavior on Android are expected to match but are unverified.
+- `local_profile` stays as an unused legacy table for now.
+- No victim, incident, inventory or sync screens exist; those and any sync columns (such as a version or deleted flag) belong to later phases.

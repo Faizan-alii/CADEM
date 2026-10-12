@@ -6,7 +6,7 @@ CADEM Phase 03 protects the app on one device with a local PIN. This is a barrie
 
 | Data | Where | Contains the PIN? |
 |---|---|---|
-| Profile (id, display name, role, UTC timestamps) | SQLite `local_profile` table in `cadem.db` | No |
+| Profile (id, display name, role, UTC timestamps) | SQLite: `users_rescuers` row, linked by `device_profile` (before Phase 04: `local_profile`) | No |
 | PIN verifier: algorithm, iterations, random salt, derived hash | SecureStore (Android Keystore encryption) | No, only a PBKDF2-SHA256 hash |
 | Failed-attempt counter and waiting-time deadline | SecureStore | No |
 

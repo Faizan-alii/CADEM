@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
@@ -8,6 +9,7 @@ import { Screen } from "@/components/Screen";
 import { ScreenHeading } from "@/components/ScreenHeading";
 import { SectionHeading } from "@/components/SectionHeading";
 import { colors, radius, sizing, spacing, typography } from "@/constants/theme";
+import { getDatabaseStatus } from "@/data/database";
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -22,6 +24,19 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 export default function Profile() {
   const { state, lock } = useAuth();
+  const [databaseInfo, setDatabaseInfo] = useState("Checking...");
+
+  // Shows that the local database opened, which schema version it has, and that foreign keys are on.
+  useEffect(() => {
+    getDatabaseStatus()
+      .then((status) =>
+        setDatabaseInfo(
+          `Schema version ${status.schemaVersion}, foreign keys ${status.foreignKeysEnabled ? "on" : "OFF"}`,
+        ),
+      )
+      .catch(() => setDatabaseInfo("Not available"));
+  }, []);
+
   if (state.status !== "unlocked") return null; // the lock gate normally prevents this
 
   const { profile } = state;
@@ -37,6 +52,7 @@ export default function Profile() {
         <InfoRow label="Local ID" value={profile.id} />
         <InfoRow label="Created (UTC)" value={profile.createdAt} />
         <InfoRow label="Last updated (UTC)" value={profile.updatedAt} />
+        <InfoRow label="Local database" value={databaseInfo} />
       </View>
       <SectionHeading title="Edit profile" />
       <ProfileForm profile={profile} />

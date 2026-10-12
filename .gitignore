@@ -41,3 +41,11 @@ example
 # generated native folders
 /ios
 /android
+
+# environment files can hold secrets; only an example file may be committed
+.env
+.env.*
+!.env.example
+
+# temporary output of npm run test:db
+.tests-build/

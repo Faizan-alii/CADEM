@@ -21,3 +21,14 @@
 7. **Profile screen is a hidden tab trigger**, opened from the Dashboard, so the bar keeps five labels.
 8. **No in-app reset or delete.** See `docs/SECURITY_NOTES.md`.
 9. **Config plugins**: `expo install` added `expo-sqlite` and `expo-secure-store` to `app.json` plugins. They only matter for a development or release build, not for Expo Go.
+
+## Phase 04
+1. **Extend the existing database, no second one.** Phase 03 already created `cadem.db` (version 1). Phase 04 appends migration 2.
+2. **Profile becomes a rescuer row plus a pointer.** `users_rescuers` holds rescuers (the device owner and, later, others); `device_profile` (one row) says which one owns this device. The old `local_profile` table is copied from, then kept unused, so a migration problem can never lose the profile. The profile code and the login flow did not change: `ProfileRepository` keeps the same interface.
+3. **The PIN stays out of SQLite.** Verifier and attempt counter remain in SecureStore, as approved in Phase 03.
+4. **Transactions on the main connection, with a queue.** `withExclusiveTransactionAsync` opens a new connection where foreign keys are off. `withTransaction()` uses the main connection (foreign keys on), and all calls run one at a time so nothing else can join a transaction.
+5. **Migrations as an ordered list with `PRAGMA user_version`**, each atomic with its version bump; shipped entries are never edited (guarded by a hash test).
+6. **Rules in the schema, not only in code**: CHECK constraints for enums, ranges, UTC timestamp shape, "closed_at set exactly when CLOSED", "DECEASED is never IN_CARE"; foreign keys with `ON DELETE RESTRICT`; unique supply name plus unit. The repositories check input first and give friendly errors.
+7. **Integrity checks at start** (`quick_check`, `foreign_key_check`). On failure the app stops at the storage-problem screen and changes nothing.
+8. **Tests without a test framework dependency**: Node's built-in test runner, `node:sqlite` as a stand-in for `expo-sqlite`, and `npx esbuild` fetched on demand (not a dependency). Tests live in `tests/` with their own `tsconfig`, which is why the root `tsconfig.json` excludes `tests`.
+9. **`.gitignore` now ignores `.env` and `.env.*`** (except `.env.example`).
