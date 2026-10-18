@@ -30,5 +30,17 @@
 5. **Migrations as an ordered list with `PRAGMA user_version`**, each atomic with its version bump; shipped entries are never edited (guarded by a hash test).
 6. **Rules in the schema, not only in code**: CHECK constraints for enums, ranges, UTC timestamp shape, "closed_at set exactly when CLOSED", "DECEASED is never IN_CARE"; foreign keys with `ON DELETE RESTRICT`; unique supply name plus unit. The repositories check input first and give friendly errors.
 7. **Integrity checks at start** (`quick_check`, `foreign_key_check`). On failure the app stops at the storage-problem screen and changes nothing.
-8. **Tests without a test framework dependency**: Node's built-in test runner, `node:sqlite` as a stand-in for `expo-sqlite`, and `npx esbuild` fetched on demand (not a dependency). Tests live in `tests/` with their own `tsconfig`, which is why the root `tsconfig.json` excludes `tests`.
+8. **Tests without a test framework**: Node's built-in test runner, `node:sqlite` as a stand-in for `expo-sqlite`, and esbuild (one dev dependency) to bundle the TypeScript tests. esbuild is called from Node, with no shell and no `npx`, because the first attempt through `npx` failed on Windows. Tests live in `tests/` with their own `tsconfig`, which is why the root `tsconfig.json` excludes `tests`.
 9. **`.gitignore` now ignores `.env` and `.env.*`** (except `.env.example`).
+
+## Phase 05
+1. **No schema change.** `victims_casualties` from Phase 04 already had everything. Only the repository grew (search, order, counts).
+2. **Victims is a nested stack** (`src/app/victims/`: list, new, `[id]`, `[id]/edit`) inside the existing headless tab, so the bottom bar and the lock gate are untouched. The Victims tab stays selected on every Victims screen.
+3. **`router.dismissTo` for going back to the list and after an edit.** `router.navigate` pushed a second copy of the list each time (found in a browser test: the stack grew with every "Back to victims"). `dismissTo` returns to the screen already in the stack.
+4. **Triage is never chosen for the user**: no default value, no inference from age or notes. The form and the quick-update both need an explicit choice.
+5. **Triage priority and record status stay separate fields.** The only link is the existing rule that a DECEASED record cannot be IN_CARE; the app shows a message and changes nothing automatically.
+6. **List order is by triage group first** (most urgent first), then newest update. It is only an ordering; it does not decide anything medically.
+7. **Search is a debounced (250 ms) SQL `LIKE` on the label**, escaped for `%` and `_`, combined with the priority filter in the same query. Late answers from older requests are ignored.
+8. **No delete or archive** in this phase. The repository keeps `deleteVictim` for tests only; no screen calls it.
+9. **No incident picker.** Incident management is a later phase, so the form does not offer one and never creates incidents. The details screen shows an incident title only if the stored link points to an incident that exists.
+10. **Counts come from one `GROUP BY` query** on every screen load; nothing is cached or hardcoded.

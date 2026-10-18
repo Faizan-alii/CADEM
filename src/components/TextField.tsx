@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
 
+import { FieldError } from "@/components/FieldError";
 import { colors, radius, sizing, spacing, typography } from "@/constants/theme";
 
 export type TextFieldProps = Omit<TextInputProps, "style"> & {
@@ -30,15 +31,10 @@ export function TextField({ label, helper, error, onFocus, onBlur, ...inputProps
           setFocused(false);
           onBlur?.(event);
         }}
-        style={[styles.input, { borderColor }]}
+        style={[styles.input, inputProps.multiline && styles.multiline, { borderColor }]}
       />
       {helper && !error ? <Text style={styles.helper}>{helper}</Text> : null}
-      {error ? (
-        <View style={styles.errorRow} aria-live="polite">
-          <View style={styles.errorMarker} />
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
+      {error ? <FieldError message={error} /> : null}
     </View>
   );
 }
@@ -55,8 +51,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 20,
   },
+  multiline: { minHeight: 120, textAlignVertical: "top", paddingVertical: spacing.md },
   helper: { ...typography.meta, color: colors.textMuted },
-  errorRow: { flexDirection: "row", alignItems: "stretch", gap: spacing.sm },
-  errorMarker: { width: sizing.indicator, backgroundColor: colors.red, borderRadius: 2 },
-  errorText: { ...typography.supporting, color: colors.textPrimary, flexShrink: 1 },
 });

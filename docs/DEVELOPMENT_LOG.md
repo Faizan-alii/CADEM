@@ -83,7 +83,7 @@ Tests rerun in the sandbox: `tsc` exit 0; Node logic tests 14 of 14 (two new: re
 
 Scope: core schema, versioned migrations, typed models, repositories, integrity checks, tests and documentation. No victim, incident, inventory or sync screens.
 
-Starting point: Phase 03 already used SQLite (`cadem.db`, version 1, table `local_profile`), so the existing database was extended. No new dependency (`expo-sqlite` was installed in Phase 03); `package-lock.json` unchanged.
+Starting point: Phase 03 already used SQLite (`cadem.db`, version 1, table `local_profile`), so the existing database was extended. No new runtime dependency (`expo-sqlite` was installed in Phase 03). One dev dependency was added later in this phase: `esbuild`, for the test runner (see the fix below).
 
 Decisions: see `docs/ARCHITECTURE_DECISIONS.md` (profile becomes `users_rescuers` plus `device_profile`; old table kept; transactions on the main connection because `withExclusiveTransactionAsync` opens a new connection where foreign keys are off).
 
@@ -95,3 +95,31 @@ Tests actually run (assistant sandbox, Node's SQLite engine; NOT on the phone): 
 Bugs found by the tests: none in the new code on the first run. Design problem found by reading `expo-sqlite`: exclusive transactions use a new connection (foreign keys off), which led to decision 4.
 
 Not verified: the migration and foreign-key behavior on the phone's SQLite, wording of SQLite error messages on Android (used to classify errors), `npm run test:db` on Windows. These need the developer's phone and PC.
+
+### Phase 04 — fix after the first Windows run of `npm run test:db`
+
+The developer ran `npm run test:db` on Windows and got "Must use outdir when there are multiple input files". Cause: the runner started esbuild through `npx` with a shell; on Windows the shell does not quote arguments, so the long `--banner` argument was split at its spaces and esbuild saw several input files. The database and app code were not involved.
+
+Fix: `esbuild` added as a dev dependency (`^0.28.2`, `package-lock.json` updated, no runtime dependency changed). `tests/run.mjs` now calls esbuild's JavaScript API directly and starts the tests with `process.execPath` (no shell, no `npx`, no banner; bundles are CommonJS).
+
+Rerun in the sandbox: `npm run test:db` all 35 steps passed, `tsc` for the app and for the tests passed. A clean extraction of the new ZIP was checked with `npm ci`, both type checks, the test suite and an Android bundle. Not verified: the rewritten runner on Windows itself (the sandbox is Linux).
+
+## Phase 05 — Victim management and rapid triage
+
+Scope: victim list with search, priority filters and counts; add form; details; edit; quick triage-priority update; loading, empty, success and error states. No incidents, inventory, QR, sync or delete.
+
+Starting point: the uploaded project was identical to the delivered Phase 04 project. The results of the Phase 04 phone check (profile still present, "Schema version 2, foreign keys on", Windows run of `npm run test:db`) were not reported to the assistant, so those items stay open in the checklist. The existing `victims_casualties` table and `victimRepository` were reused; no migration.
+
+Dependencies: none added; `package.json` and `package-lock.json` unchanged.
+
+Files created: `src/app/victims/` (`_layout`, `index`, `new`, `[id]/index`, `[id]/edit`); `src/victims/` (`victimForm`, `format`); `src/components/` (`ChoiceGroup`, `FieldError`, `victims/TriageBadge`, `victims/VictimCard`, `victims/VictimForm`); `tests/victims.test.ts`.
+Files modified: `src/data/victimRepository.ts` (search, order, counts), `src/data/models.ts` (limits, labels, `VictimCounts`), `src/constants/theme.ts` (`triageColors`), `src/components/TextField.tsx` (multiline, shared error line), `src/components/ModuleCard.tsx` and `src/app/index.tsx` (the Victims card says "Ready to use"), `tests/run.mjs`, README and docs. Removed: `src/app/victims.tsx` (the placeholder, replaced by the `victims/` folder).
+
+Tests actually run (assistant sandbox; NOT on the phone):
+- `npm run test:db`: 43 steps passed (the 35 earlier ones plus 8 new: form rules, search, filters, ordering, counts, edits, restart). Mutation check on the new code: three deliberate breaks (wildcards not escaped, search not trimmed, age limit raised) were each caught, then restored.
+- `tsc` for the app (also with generated typed routes) and for the tests: passed. Android bundle with the real packages: built.
+- Browser end-to-end test, 40 of 40 checks on the web build at 360 px width, with the browser switched offline while using the module. It ran the REAL repositories, migrations and screens on a real SQL engine (`sql.js`, sandbox only) with a stand-in for `expo-sqlite`; only SecureStore was a simple stand-in. Covered: setup and unlock, schema version 2 shown, empty state, form validation (empty name, missing priority, invalid age, DECEASED with In care), saving and details, list order, counts, priority filter, search with partial text and spaces, search plus filter, empty messages, edit keeps the ID and creation time, quick priority update and its refusal for DECEASED while In care, list refresh, restart and unlock, locked app shows no victim data, no victim text in console output.
+- Bug found by the browser test and fixed: "Back to victims" added a second copy of the list to the stack each time (`router.navigate`); now `router.dismissTo`, and an edit returns to the details screen already open.
+- Lint: not run (no ESLint config).
+
+Not verified: everything on the real phone (layout, keyboard with the notes field, SQLite on Android, Android back button), Hermes date formatting, the update-time change in the UI (covered by the Node tests, not visible in the browser because times show to the minute).

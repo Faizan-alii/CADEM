@@ -67,13 +67,38 @@ Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
 - [x] Phase 03 PIN, lock and profile rules still pass (13 tests, plus integration on the new database); Phase 02/03 browser UI test 45 of 45
 - [x] The PIN and verifier never reach the database
 - [x] Data layer has no network code; TypeScript passes for the app and for the tests; Android bundle builds
-- [x] No new dependencies
+- [x] No new runtime dependency (one dev dependency, esbuild, for the test runner)
 
 Still to do on the developer side (phone):
 - [ ] First start after the update: profile still there, no need to set up again
 - [ ] Profile screen shows "Schema version 2, foreign keys on"
 - [ ] Restart the app: still the same
-- [ ] Optional: run `npm run test:db` on the PC (untested on Windows)
+- [ ] Run `npm run test:db` on the PC again (the first Windows run failed through `npx`; the runner was rewritten)
 - [ ] Upload the finished phase to GitHub
 
 Not applicable: lint (no ESLint config). Not built on purpose: victim, incident, inventory and sync screens.
+
+## Phase 05 — Victim management and rapid triage
+
+Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Victims screen opens through the existing navigation; the Victims tab stays selected inside it
+- [x] Empty state, loading and error states exist; the empty state appears with no records
+- [x] A valid victim can be registered; the list and the details show it
+- [x] Empty name, invalid age and a missing triage priority are rejected, typed values are kept
+- [x] Triage priority is never pre-selected or chosen by the app; triage and record status are separate
+- [x] Editing keeps the ID and creation time; the update time changes (Node tests)
+- [x] Priority filters, search (partial text, spaces ignored), and both together return the right records
+- [x] Counts come from the database and follow changes
+- [x] Records survive a restart (new process in the Node tests, reload in the browser) and everything worked with the browser offline
+- [x] No delete function in the app; no victim text in logs
+- [x] Locked app shows no victim data; Phase 02/03/04 behavior still passes (tests and browser regression)
+- [x] TypeScript passes (app and tests); Android bundle builds; no new dependency
+
+Still to do on the developer side (phone):
+- [ ] Run the Victims steps in the README on the phone, including airplane mode and a full app restart
+- [ ] Check the forms with the Android keyboard open (the notes field especially) and that nothing is hidden behind the bottom bar
+- [ ] Check the Android back button inside Victims (details, edit, add)
+- [ ] Phase 04 phone check (still open): profile kept, "Schema version 2, foreign keys on"; and `npm run test:db` on Windows
+- [ ] Upload the finished phase to GitHub
+
+Not applicable: lint (no ESLint config). Not built on purpose: delete or archive, incident picker, GPS, QR, sync.

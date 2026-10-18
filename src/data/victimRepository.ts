@@ -3,9 +3,11 @@ import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
 import {
   TRIAGE_PRIORITIES,
+  VICTIM_LIMITS,
   VICTIM_STATUSES,
   type TriagePriority,
   type Victim,
+  type VictimCounts,
   type VictimStatus,
   isTriagePriority,
   isVictimStatus,
@@ -33,8 +35,9 @@ type VictimRow = {
 
 const COLUMNS =
   "id, incident_id, label, age_years, triage_priority, status, notes, created_by, created_at, updated_at";
-const LABEL_MAX = 80;
-const NOTES_MAX = 500;
+const LABEL_MAX = VICTIM_LIMITS.labelMax;
+const NOTES_MAX = VICTIM_LIMITS.notesMax;
+const AGE_MAX = VICTIM_LIMITS.ageMax;
 
 function toVictim(row: VictimRow): Victim {
   if (!isTriagePriority(row.triage_priority) || !isVictimStatus(row.status)) {
@@ -81,7 +84,7 @@ export async function createVictim(input: NewVictim): Promise<Victim> {
       id: newId(),
       incidentId: input.incidentId ?? null,
       label: optionalText(input.label, "Label", LABEL_MAX),
-      ageYears: optionalWholeNumber(input.ageYears, "Age", 0, 120),
+      ageYears: optionalWholeNumber(input.ageYears, "Age", 0, AGE_MAX),
       triagePriority: triage,
       status,
       notes: optionalText(input.notes, "Notes", NOTES_MAX),
@@ -122,10 +125,25 @@ export async function getVictim(id: string): Promise<Victim | null> {
   }
 }
 
-// Newest first. Default limit 100, maximum 500.
-export async function listVictims(
-  options: { incidentId?: string; triagePriority?: TriagePriority; limit?: number } = {},
-): Promise<Victim[]> {
+export type VictimListOptions = {
+  incidentId?: string;
+  triagePriority?: TriagePriority;
+  // Partial, case-insensitive (ASCII) match on the display name or label. Spaces at both ends are ignored.
+  search?: string;
+  // "newest" (default): most recently created first.
+  // "priority": IMMEDIATE, URGENT, DELAYED, DECEASED, then most recently updated first.
+  orderBy?: "newest" | "priority";
+  limit?: number; // default 100, maximum 500
+};
+
+const SEARCH_MAX = 80;
+
+// Makes % and _ in the search text match themselves instead of acting as wildcards.
+function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}
+
+export async function listVictims(options: VictimListOptions = {}): Promise<Victim[]> {
   try {
     const limit = clampLimit(options.limit);
     const incidentId = options.incidentId ?? null;
@@ -133,19 +151,52 @@ export async function listVictims(
       options.triagePriority === undefined
         ? null
         : requireOneOf(options.triagePriority, TRIAGE_PRIORITIES, "Triage priority");
+    const term = (options.search ?? "").trim().slice(0, SEARCH_MAX);
+    const pattern = term.length > 0 ? likePattern(term) : null;
+    const orderBy = requireOneOf(options.orderBy ?? "newest", ["newest", "priority"] as const, "Order");
+    const order =
+      orderBy === "priority"
+        ? `CASE triage_priority WHEN 'IMMEDIATE' THEN 0 WHEN 'URGENT' THEN 1 WHEN 'DELAYED' THEN 2 ELSE 3 END, updated_at DESC, id`
+        : "created_at DESC, id";
     const rows = await withDatabase((db) =>
       db.getAllAsync<VictimRow>(
         `SELECT ${COLUMNS} FROM victims_casualties
-         WHERE (? IS NULL OR incident_id = ?) AND (? IS NULL OR triage_priority = ?)
-         ORDER BY created_at DESC, id LIMIT ?`,
+         WHERE (? IS NULL OR incident_id = ?)
+           AND (? IS NULL OR triage_priority = ?)
+           AND (? IS NULL OR label LIKE ? ESCAPE '\\')
+         ORDER BY ${order} LIMIT ?`,
         incidentId,
         incidentId,
         triage,
         triage,
+        pattern,
+        pattern,
         limit,
       ),
     );
     return rows.map(toVictim);
+  } catch (error) {
+    throw toDataError(error);
+  }
+}
+
+// Real totals from the database: all victims and one count per triage priority.
+export async function countVictimsByPriority(): Promise<VictimCounts> {
+  try {
+    const rows = await withDatabase((db) =>
+      db.getAllAsync<{ triage_priority: string; n: number }>(
+        "SELECT triage_priority, COUNT(*) AS n FROM victims_casualties GROUP BY triage_priority",
+      ),
+    );
+    const counts: VictimCounts = { total: 0, IMMEDIATE: 0, URGENT: 0, DELAYED: 0, DECEASED: 0 };
+    for (const row of rows) {
+      if (!isTriagePriority(row.triage_priority)) {
+        throw new DataError("invalid-data", "Victim row has an unknown triage priority.");
+      }
+      counts[row.triage_priority] = row.n;
+      counts.total += row.n;
+    }
+    return counts;
   } catch (error) {
     throw toDataError(error);
   }
@@ -164,7 +215,7 @@ export async function updateVictim(id: string, changes: VictimChanges): Promise<
         incidentId: changes.incidentId === undefined ? current.incidentId : changes.incidentId,
         label: changes.label === undefined ? current.label : optionalText(changes.label, "Label", LABEL_MAX),
         ageYears:
-          changes.ageYears === undefined ? current.ageYears : optionalWholeNumber(changes.ageYears, "Age", 0, 120),
+          changes.ageYears === undefined ? current.ageYears : optionalWholeNumber(changes.ageYears, "Age", 0, AGE_MAX),
         triagePriority:
           changes.triagePriority === undefined
             ? current.triagePriority

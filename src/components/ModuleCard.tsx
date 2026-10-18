@@ -7,10 +7,12 @@ type ModuleCardProps = {
   title: string;
   description: string;
   href: Href;
+  // Shown under the description. Defaults to "Not yet implemented".
+  statusText?: string;
 };
 
 // Dashboard entry that opens a module. Whole card is the touch target.
-export function ModuleCard({ title, description, href }: ModuleCardProps) {
+export function ModuleCard({ title, description, href, statusText = "Not yet implemented" }: ModuleCardProps) {
   const router = useRouter();
 
   return (
@@ -23,7 +25,7 @@ export function ModuleCard({ title, description, href }: ModuleCardProps) {
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.description}>{description}</Text>
-        <Text style={styles.meta}>Not yet implemented</Text>
+        <Text style={styles.meta}>{statusText}</Text>
       </View>
       <Text style={styles.open}>Open</Text>
     </Pressable>

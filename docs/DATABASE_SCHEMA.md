@@ -66,10 +66,19 @@ At every start, after migrations: `PRAGMA quick_check` and `PRAGMA foreign_key_c
 ## How to verify
 
 - Phone: Dashboard, "Open profile": the "Local database" row should read "Schema version 2, foreign keys on". The app also starts and unlocks normally.
-- Computer: `npm run test:db` (Node 22.13 or newer; needs internet once so `npx` can fetch esbuild). It runs the schema, constraint, repository, transaction, restart, upgrade and rollback tests against a real SQLite engine with a stand-in for `expo-sqlite`. `npm run typecheck:tests` type-checks the tests.
+- Computer: `npm run test:db` (Node 22.13 or newer; esbuild is a dev dependency installed by `npm ci`). It runs the schema, constraint, repository, transaction, restart, upgrade and rollback tests against a real SQLite engine with a stand-in for `expo-sqlite`. `npm run typecheck:tests` type-checks the tests.
 
 ## Known limits
 
-- Tests run on Node's SQLite, not on the phone's. Error-message wording and `PRAGMA` behavior on Android are expected to match but are unverified.
+- Tests run on Node's SQLite, not on the phone's. Error-message wording and `PRAGMA` behavior on Android are expected to match but are unverified. The test runner passed on Linux; its first Windows run failed (see the development log) and it was rewritten, so it needs a Windows re-run.
 - `local_profile` stays as an unused legacy table for now.
 - No victim, incident, inventory or sync screens exist; those and any sync columns (such as a version or deleted flag) belong to later phases.
+
+## Phase 05 additions (no schema change)
+
+The schema stayed at version 2; no migration was needed. The Victims screens use the existing `victims_casualties` table. Column names versus the screens: `label` is the display name or temporary label (required by the form, optional in the table), `age_years` is the age.
+
+New in `victimRepository`:
+- `listVictims({ search, triagePriority, incidentId, orderBy, limit })`: `search` is a partial, case-insensitive (ASCII letters) match on `label`; spaces at both ends are ignored; `%` and `_` match themselves (the LIKE pattern is escaped); the value is always a bound parameter. `orderBy: "priority"` sorts IMMEDIATE, URGENT, DELAYED, DECEASED, then most recently updated first; the default stays newest created first.
+- `countVictimsByPriority()`: one `GROUP BY` query that returns the total and one count per priority.
+Records with no label are listed but never matched by a text search.

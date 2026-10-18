@@ -23,6 +23,23 @@ export function isIncidentStatus(value: unknown): value is IncidentStatus {
 
 // ---- Entities (what the app works with; column names are converted in the repositories) ----
 
+// Limits shared by the schema, the repositories and the forms.
+export const VICTIM_LIMITS = { labelMax: 80, notesMax: 500, ageMax: 120 } as const;
+
+// Text shown on screen for each stored value (the stored values never change).
+export const TRIAGE_LABELS: Record<TriagePriority, string> = {
+  IMMEDIATE: "Immediate",
+  URGENT: "Urgent",
+  DELAYED: "Delayed",
+  DECEASED: "Deceased",
+};
+export const VICTIM_STATUS_LABELS: Record<VictimStatus, string> = {
+  REGISTERED: "Registered",
+  IN_CARE: "In care",
+  TRANSFERRED: "Transferred",
+  CLOSED: "Closed",
+};
+
 // A rescuer record. The device owner's profile is a rescuer too.
 export type Rescuer = RescuerProfile;
 
@@ -49,6 +66,8 @@ export type Victim = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type VictimCounts = { total: number } & Record<TriagePriority, number>;
 
 export type Supply = {
   id: string;

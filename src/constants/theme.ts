@@ -25,6 +25,15 @@ export const colors = {
   selected: "#FFCC00",
 } as const;
 
+// Triage category colors. A category is always shown with its text label as well; color alone
+// never carries the meaning. DECEASED is neutral grey on purpose: it is a classification, not a level of alarm.
+export const triageColors = {
+  IMMEDIATE: colors.red,
+  URGENT: "#FF8A00",
+  DELAYED: colors.yellow,
+  DECEASED: "#B3B3B3",
+} as const;
+
 export const spacing = {
   xs: 4,
   sm: 8,

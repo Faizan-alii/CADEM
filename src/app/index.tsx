@@ -37,6 +37,7 @@ export default function Dashboard() {
         title="Victims"
         description="Record victims and assign triage status."
         href="/victims"
+        statusText="Ready to use"
       />
       <ModuleCard
         title="Incidents"

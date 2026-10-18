@@ -2,7 +2,7 @@
 
 **Context-Aware Disaster Emergency Mesh**: an offline-first Android app for emergency rescue teams.
 
-**Status: Phase 04.** The local SQLite database now has tables for rescuers, incidents, victims and inventory, with rules and tests. The rescuer profile and PIN lock (Phase 03) work as before. Victims, Incidents, Inventory and Sync Center are still placeholder screens: no screen reads or writes those tables yet, and nothing is sent over the internet.
+**Status: Phase 05.** Victim management and rapid triage work: you can register, search, filter, view and edit victims, and set their triage priority. Everything is saved in the local SQLite database on the phone and needs no internet. Incidents, Inventory and Sync Center are still placeholder screens. The profile, PIN lock and database from earlier phases work as before.
 
 ## Stack
 
@@ -16,6 +16,28 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 4. Start the server: `npx expo start -c`
 5. On your Android phone open **Expo Go** (same Wi-Fi as the PC) and scan the QR code.
 
+## Victim management (Phase 05)
+
+Open the **Victims** tab. What you can do:
+
+- **Add Victim**: name or temporary label (required), triage priority (required, you must choose it), record status, age and notes (optional). Triage priority is always chosen by the rescuer; the app never picks it.
+- **List**: most urgent first (Immediate, Urgent, Delayed, Deceased), newest first inside a group. The filter buttons show real counts from the database.
+- **Search**: type part of a name; spaces at the start or end are ignored. Search and the priority filter work together.
+- **Details**: tap a record. Use **Edit victim** to change its fields, or **Change triage priority** to pick a new priority and press Update.
+- Triage priority (how urgent) and record status (where the case stands) are two separate fields. A DECEASED record cannot be "In care".
+- There is no delete button on purpose: emergency records should not disappear by accident.
+
+### Try it on the phone
+
+1. Unlock the app and open the **Victims** tab. With no records you see "No victims registered yet".
+2. Press **Add Victim**, press **Save victim** with nothing filled in: you see errors for the name and the priority.
+3. Fill in a name, choose a priority, save. You land on the details screen with "Victim saved on this phone."
+4. Add two or three more with different priorities. Check the order, the counts on the filter buttons, and that each card shows the priority as a word as well as a color.
+5. Type part of a name in the search box; press a priority filter; use both together; clear the search.
+6. Open a record, press **Edit victim**, change the age, save. Open **Change triage priority**, choose another one, press **Update priority**.
+7. Turn on airplane mode and repeat steps 3 to 6: everything still works.
+8. Close Expo Go completely, open the app again, unlock: the records are still there.
+
 ## Check the database on the phone (Phase 04)
 
 1. Start the app and unlock it as usual. Your profile must still be there; you do not need to create it again. The database upgrades itself on the first start.
@@ -24,7 +46,7 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 
 ## Run the database tests (on your PC)
 
-In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving and reading, restarts, and the upgrade from the Phase 03 database, and prints PASS or FAIL for each step. Needs Node 22.13 or newer and internet once (it fetches a small build tool with `npx`). Written and run on Linux; running on Windows is untested. `npm run typecheck:tests` type-checks the tests.
+In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving and reading, restarts, and the upgrade from the Phase 03 database, and prints PASS or FAIL for each step. Needs Node 22.13 or newer. The small build tool it uses (esbuild) is installed by `npm ci`. It was written and passed on Linux. The first run on Windows failed because `npx` passes long arguments badly there, so the runner was rewritten to avoid the shell; it still needs a re-run on Windows. `npm run typecheck:tests` type-checks the tests.
 
 ## Try the Phase 03 features on the phone
 
@@ -51,7 +73,8 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 
 ## Layout
 
-- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell.
+- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `victims/` has the list, add, details and edit screens.
+- `src/victims/`: form rules and time formatting for the Victims screens.
 - `src/auth/`: PIN and profile rules (`authService.ts`), React wrapper (`AuthProvider.tsx`), validation.
 - `src/security/`: PIN hashing and storage (SecureStore).
 - `src/data/`: database, schema and migrations, models, repositories. See `docs/DATABASE_SCHEMA.md`.
@@ -59,4 +82,4 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 - `src/components/`, `src/screens/`, `src/constants/`: UI building blocks, setup and lock screens, design tokens and policy values.
 - `docs/`: database schema, security notes, design system, architecture decisions, setup, development log, phase checklist, project state.
 
-## Next: Phase 05 (not started).
+## Next: Phase 06 (not started).
