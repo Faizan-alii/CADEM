@@ -2,7 +2,7 @@
 
 **Context-Aware Disaster Emergency Mesh**: an offline-first Android app for emergency rescue teams.
 
-**Status: Phase 05.** Victim management and rapid triage work: you can register, search, filter, view and edit victims, and set their triage priority. Everything is saved in the local SQLite database on the phone and needs no internet. Incidents, Inventory and Sync Center are still placeholder screens. The profile, PIN lock and database from earlier phases work as before.
+**Status: Phase 06.** Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. Inventory and Sync Center are still placeholder screens. Everything is saved in the local SQLite database on the phone and needs no internet.
 
 ## Stack
 
@@ -10,11 +10,39 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 
 ## Run it (step by step)
 
+**Before step 1 (Phase 06 only):** the old placeholder file `src\app\incidents.tsx` is replaced by the new folder `src\app\incidents\`. Extracting a ZIP never deletes old files, so **delete the old file** `E:\Projects\CADEM\src\app\incidents.tsx` by hand (in VS Code: right-click it, Delete). If both exist, the old placeholder wins and the Incidents tab shows no "Create Incident" button. Do not delete the `incidents` folder.
+
+
 1. **Extract** the ZIP into `E:\Projects` so that `package.json` is directly inside `E:\Projects\CADEM` (not `E:\Projects\CADEM\CADEM`). Choose "Replace the files".
 2. Open **PowerShell**: `cd E:\Projects\CADEM`, then `code .` to open VS Code.
 3. In the VS Code terminal install the exact locked packages: `npm ci` (no new packages this phase, but it is the safe command)
 4. Start the server: `npx expo start -c`
 5. On your Android phone open **Expo Go** (same Wi-Fi as the PC) and scan the QR code.
+
+## Incident management (Phase 06)
+
+Open the **Incidents** tab. What you can do:
+
+- **Create Incident**: a title (required) and a description (optional). A new incident starts as **Open**. The reporter is the local profile.
+- **List**: open and in-progress incidents first, closed ones last. The filter buttons show real counts. Search looks at the title and the description; spaces at the ends are ignored; search and the status filter work together. Each card shows the status as a word, a short description and how many victims are linked.
+- **Details**: tap an incident. **Edit incident** changes the title and description (the ID, creation time and status stay). **Change status** lets you pick Open, In progress or Closed and press Update. Closing sets a closed time, reopening clears it. Closing an incident never deletes or changes its victims.
+- **Link a victim**: on the incident details press **Link a victim**, pick a victim that is not in any incident yet, then confirm. The linked victims are listed on the incident. **Remove from incident** asks for a second confirmation and only removes the link; the victim record is kept. To move a victim to another incident, remove it from the first one, then link it again.
+- A victim never needs an incident. There is no delete button for incidents on purpose.
+
+### Try it on the phone
+
+1. Open the **Incidents** tab. With no incidents you see "No incidents yet".
+2. Press **Create Incident**, then **Save incident** with the title empty: you see an error.
+3. Enter a title and a description, save. You land on the details with "Incident saved on this phone." and the status OPEN.
+4. Press **Edit incident**, change the title, save. Press **Change status**, choose In progress, press Update; then Closed (a Closed time appears); then Open (it disappears).
+5. Create two more incidents. Check the order and the counts on the filter buttons. Use the filter buttons, the search box (try a word from a description), and both together.
+6. Register two or three victims in the **Victims** tab first. Then open an incident, press **Link a victim**, pick one, confirm. Check the linked count on the incident and on the list card.
+7. Press **Remove from incident**, press Cancel (still linked), then remove and confirm (the victim is not deleted, check the Victims tab).
+8. Close an incident that has victims: they stay linked and stay in the Victims tab.
+9. Turn on airplane mode and repeat steps 3 to 7. Then close Expo Go completely, open the app, unlock: everything is still there.
+10. Try the Android back button on each Incidents screen.
+
+**Reload tip:** after replacing files, restart the server with `npx expo start -c` and also reload the app on the phone (close Expo Go completely and scan the QR code again). The phone keeps the old app code until you do.
 
 ## Victim management (Phase 05)
 
@@ -73,8 +101,8 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 
 ## Layout
 
-- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `victims/` has the list, add, details and edit screens.
-- `src/victims/`: form rules and time formatting for the Victims screens.
+- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `victims/` and `incidents/` have the list, create, details and edit screens (incidents also has the link-a-victim screen).
+- `src/victims/`, `src/incidents/`: form rules (and time formatting) for the Victims and Incidents screens.
 - `src/auth/`: PIN and profile rules (`authService.ts`), React wrapper (`AuthProvider.tsx`), validation.
 - `src/security/`: PIN hashing and storage (SecureStore).
 - `src/data/`: database, schema and migrations, models, repositories. See `docs/DATABASE_SCHEMA.md`.
@@ -82,4 +110,4 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 - `src/components/`, `src/screens/`, `src/constants/`: UI building blocks, setup and lock screens, design tokens and policy values.
 - `docs/`: database schema, security notes, design system, architecture decisions, setup, development log, phase checklist, project state.
 
-## Next: Phase 06 (not started).
+## Next: Phase 07 (not started).

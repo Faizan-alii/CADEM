@@ -123,3 +123,23 @@ Tests actually run (assistant sandbox; NOT on the phone):
 - Lint: not run (no ESLint config).
 
 Not verified: everything on the real phone (layout, keyboard with the notes field, SQLite on Android, Android back button), Hermes date formatting, the update-time change in the UI (covered by the Node tests, not visible in the browser because times show to the minute).
+
+## Phase 06 — Incident management
+
+Scope: incident list with search, status filters and counts; create, details, edit; explicit status changes; linking and unlinking existing victims; linked victims shown on the incident; loading, empty, success and error states. No inventory, QR, sync, incident delete.
+
+Starting point: the uploaded project was identical to the delivered Phase 05 project (the developer had deleted the old `victims.tsx`). The Phase 05 phone tests were reported as all passed and approved. The existing `emergency_incidents` table, `victims_casualties.incident_id` and `incidentRepository` were reused; no migration. Status workflow kept as OPEN, IN_PROGRESS, CLOSED (see `docs/ARCHITECTURE_DECISIONS.md`).
+
+Dependencies: none added; `package.json` and `package-lock.json` unchanged.
+
+Files created: `src/app/incidents/` (`_layout`, `index`, `new`, `[id]/index`, `[id]/edit`, `[id]/link`); `src/incidents/incidentForm.ts`; `src/components/incidents/` (`IncidentStatusBadge`, `IncidentCard`, `IncidentForm`, `LinkedVictimRow`); `src/data/rescuerRepository.ts`; `tests/incidents.test.ts`.
+Files modified: `src/data/incidentRepository.ts` (search, ordering, victim counts, status counts), `src/data/victimRepository.ts` (`unlinked` filter, `setVictimIncident`, shared search helper), `src/data/validation.ts` (`likePattern`), `src/data/models.ts`, `src/constants/theme.ts` (`incidentStatusColors`), `src/app/index.tsx` (Incidents card says "Ready to use"), `tests/run.mjs`, README and docs. Removed: `src/app/incidents.tsx` (the placeholder, replaced by the `incidents/` folder; must be deleted by hand on the developer PC).
+
+Tests actually run (assistant sandbox; NOT on the phone):
+- `npm run test:db`: 51 steps passed (the 43 earlier ones plus 8 new: form rules, search, filters, counts, ordering, status and closing, edits, linking and unlinking, invalid references, restart). Mutation check on the new code: four deliberate breaks (wildcards not escaped, link without checking the incident, unassigned list showing linked victims, victim count always zero) were each caught, then restored.
+- `tsc` for the app (also with generated typed routes) and for the tests: passed. Android bundle with the real packages: built.
+- Browser end-to-end test, 50 of 50 checks, web build at 360 px, browser switched offline during use, REAL repositories, migrations and screens on a real SQL engine (`sql.js`, sandbox only). Covered: dashboard cards, empty state, blank and whitespace titles rejected, create, details, reporter, edit keeps ID and creation time, status changes with closed time set and cleared, list order, counts, status filter, search in title and description, search plus filter, empty messages, `%` search, linking with confirmation and cancel, picker shows only unassigned victims, linked counts on details and on the card, unlink with confirmation, victim details show the incident, closing keeps victims, restart and unlock, locked app shows no incident data, no incident text in console output, no extra screens left in the stack.
+- Bugs found by the browser test and fixed: (1) the incident details screen did not refresh after removing a victim (reload dependency ignored by the React Compiler, see decision 7); (2) first test run also showed that returning to a tab restores where you were (normal), pressing the selected tab again goes back to its list.
+- Lint: not run (no ESLint config).
+
+Not verified: everything on the real phone (layout, keyboard with the description field, Android back button, SQLite on Android), Hermes date formatting, the update-time change in the UI (covered by the Node tests, not visible in the browser because times show to the minute).

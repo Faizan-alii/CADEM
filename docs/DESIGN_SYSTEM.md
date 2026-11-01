@@ -52,3 +52,9 @@ All visual values live in one file: `src/constants/theme.ts`. Components never h
 - `ChoiceGroup`: row of exclusive choices (radio buttons). The selected one has a thick yellow border, a check mark and a bold label. 64 dp tall on forms, 48 dp for filters.
 - `TriageBadge`: marker plus the category in capital letters. `VictimCard`: list row with a colored bar, name, badge, status, age if known, updated time.
 - `FieldError` (shared error line), and `TextField` now supports multiline notes.
+
+## Phase 06 additions
+
+- `incidentStatusColors` in `theme.ts`: OPEN yellow, IN_PROGRESS orange, CLOSED grey. The marker is a square (triage markers are circles) and the status name is always written next to it.
+- `IncidentStatusBadge`, `IncidentCard` (colored bar, title, badge, short description, linked-victim count, updated time), `IncidentForm` (title and description; the status is changed on the details screen), `LinkedVictimRow` (victim with a two-step "Remove from incident").
+- Reused as they were: `ChoiceGroup` (filters and the status chooser), `TextField`, `Button`, `StatusIndicator`, `EmptyState`, `VictimCard` (link picker).

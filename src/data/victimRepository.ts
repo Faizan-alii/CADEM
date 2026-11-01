@@ -13,7 +13,9 @@ import {
   isVictimStatus,
 } from "./models";
 import {
+  SEARCH_MAX,
   clampLimit,
+  likePattern,
   optionalText,
   optionalWholeNumber,
   requireId,
@@ -127,6 +129,8 @@ export async function getVictim(id: string): Promise<Victim | null> {
 
 export type VictimListOptions = {
   incidentId?: string;
+  // true: only victims that are not linked to any incident.
+  unlinked?: boolean;
   triagePriority?: TriagePriority;
   // Partial, case-insensitive (ASCII) match on the display name or label. Spaces at both ends are ignored.
   search?: string;
@@ -136,17 +140,11 @@ export type VictimListOptions = {
   limit?: number; // default 100, maximum 500
 };
 
-const SEARCH_MAX = 80;
-
-// Makes % and _ in the search text match themselves instead of acting as wildcards.
-function likePattern(term: string): string {
-  return `%${term.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
-}
-
 export async function listVictims(options: VictimListOptions = {}): Promise<Victim[]> {
   try {
     const limit = clampLimit(options.limit);
     const incidentId = options.incidentId ?? null;
+    const unlinked = options.unlinked === true ? 1 : 0;
     const triage =
       options.triagePriority === undefined
         ? null
@@ -162,11 +160,13 @@ export async function listVictims(options: VictimListOptions = {}): Promise<Vict
       db.getAllAsync<VictimRow>(
         `SELECT ${COLUMNS} FROM victims_casualties
          WHERE (? IS NULL OR incident_id = ?)
+           AND (? = 0 OR incident_id IS NULL)
            AND (? IS NULL OR triage_priority = ?)
            AND (? IS NULL OR label LIKE ? ESCAPE '\\')
          ORDER BY ${order} LIMIT ?`,
         incidentId,
         incidentId,
+        unlinked,
         triage,
         triage,
         pattern,
@@ -240,6 +240,26 @@ export async function updateVictim(id: string, changes: VictimChanges): Promise<
         id,
       );
       return next;
+    });
+  } catch (error) {
+    throw toDataError(error);
+  }
+}
+
+// Links a victim to an incident, or removes the link when incidentId is null. Only this one field
+// (and the update time) changes. The incident must exist; a victim never needs one.
+export async function setVictimIncident(victimId: string, incidentId: string | null): Promise<Victim> {
+  try {
+    return await withTransaction(async (db) => {
+      const row = await db.getFirstAsync<VictimRow>(`SELECT ${COLUMNS} FROM victims_casualties WHERE id = ?`, victimId);
+      if (!row) throw new DataError("not-found", "Victim record not found.");
+      if (incidentId !== null) {
+        const incident = await db.getFirstAsync<{ id: string }>("SELECT id FROM emergency_incidents WHERE id = ?", incidentId);
+        if (!incident) throw new DataError("not-found", "Incident not found.");
+      }
+      const updatedAt = nowUtc();
+      await db.runAsync("UPDATE victims_casualties SET incident_id = ?, updated_at = ? WHERE id = ?", incidentId, updatedAt, victimId);
+      return { ...toVictim(row), incidentId, updatedAt };
     });
   } catch (error) {
     throw toDataError(error);

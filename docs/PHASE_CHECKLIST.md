@@ -94,11 +94,31 @@ Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
 - [x] Locked app shows no victim data; Phase 02/03/04 behavior still passes (tests and browser regression)
 - [x] TypeScript passes (app and tests); Android bundle builds; no new dependency
 
-Still to do on the developer side (phone):
-- [ ] Run the Victims steps in the README on the phone, including airplane mode and a full app restart
-- [ ] Check the forms with the Android keyboard open (the notes field especially) and that nothing is hidden behind the bottom bar
-- [ ] Check the Android back button inside Victims (details, edit, add)
-- [ ] Phase 04 phone check (still open): profile kept, "Schema version 2, foreign keys on"; and `npm run test:db` on Windows
-- [ ] Upload the finished phase to GitHub
+Phone testing (developer-reported): the developer ran the Phase 05 phone tests, reported that they all passed, and approved Phase 05. The individual items were not reported one by one. (On the way he had to delete the old `victims.tsx` and reload Expo Go, see the development log.) The Phase 04 phone check (profile kept, "Schema version 2, foreign keys on") and `npm run test:db` on Windows were never reported and stay open.
 
 Not applicable: lint (no ESLint config). Not built on purpose: delete or archive, incident picker, GPS, QR, sync.
+
+## Phase 06 — Incident management
+
+Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Incidents screen opens through the existing navigation; the Incidents tab stays selected inside it
+- [x] Empty, loading, no-match and error states exist; the empty state appears with no incidents
+- [x] A valid incident can be created (starts OPEN, reporter from the local profile); a blank or whitespace title is rejected
+- [x] The list and the details show the saved values; edit changes the same record (no copy), the ID, creation time and status stay, the update time moves (Node tests)
+- [x] Status changes work and persist; closing sets a closed time, reopening clears it; closing never deletes or changes victims
+- [x] Search (title and description, partial, spaces ignored), status filters, and both together; counts come from the database
+- [x] Victims can be linked and unlinked; invalid references are rejected; a victim can stay unassigned; unlink and link need a confirmation
+- [x] Linked victims are shown on the incident, the linked count shows on the card, the victim details show the incident
+- [x] Everything persists across a restart (new process in the Node tests, reload in the browser) and works with the browser offline
+- [x] Locked app shows no incident data; Phase 02 to 05 behavior still passes (tests and browser)
+- [x] TypeScript passes (app and tests); Android bundle builds; no new dependency; no schema change
+
+Still to do on the developer side (phone):
+- [ ] **Delete the old `src\app\incidents.tsx`**, restart with `npx expo start -c`, reload Expo Go
+- [ ] Run the Incident steps in the README on the phone, including airplane mode and a full app restart
+- [ ] Check the forms with the Android keyboard open (the description field especially) and that nothing is hidden behind the bottom bar
+- [ ] Check the Android back button on every Incidents screen
+- [ ] Phase 04 phone check and `npm run test:db` on Windows (still open from before)
+- [ ] Upload the finished phase to GitHub
+
+Not applicable: lint (no ESLint config). Not built on purpose: incident delete, ON_HOLD status, GPS or location, QR, sync.

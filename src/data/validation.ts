@@ -59,3 +59,12 @@ export function clampLimit(limit: number | undefined): number {
   if (!Number.isInteger(limit) || limit < 1) fail("limit must be a positive whole number.");
   return Math.min(limit, 500);
 }
+
+// Search helpers shared by the repositories.
+export const SEARCH_MAX = 80;
+
+// Makes % and _ in the search text match themselves instead of acting as wildcards.
+// Use with: LIKE ? ESCAPE '\\'
+export function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}

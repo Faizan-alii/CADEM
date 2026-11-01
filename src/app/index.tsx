@@ -43,6 +43,7 @@ export default function Dashboard() {
         title="Incidents"
         description="Log emergency incidents and their status."
         href="/incidents"
+        statusText="Ready to use"
       />
       <ModuleCard
         title="Inventory"

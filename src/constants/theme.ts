@@ -34,6 +34,13 @@ export const triageColors = {
   DECEASED: "#B3B3B3",
 } as const;
 
+// Incident status colors (shown as a square marker, never alone: the status name is always written).
+export const incidentStatusColors = {
+  OPEN: colors.yellow,
+  IN_PROGRESS: "#FF8A00",
+  CLOSED: "#B3B3B3",
+} as const;
+
 export const spacing = {
   xs: 4,
   sm: 8,

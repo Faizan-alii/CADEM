@@ -82,3 +82,22 @@ New in `victimRepository`:
 - `listVictims({ search, triagePriority, incidentId, orderBy, limit })`: `search` is a partial, case-insensitive (ASCII letters) match on `label`; spaces at both ends are ignored; `%` and `_` match themselves (the LIKE pattern is escaped); the value is always a bound parameter. `orderBy: "priority"` sorts IMMEDIATE, URGENT, DELAYED, DECEASED, then most recently updated first; the default stays newest created first.
 - `countVictimsByPriority()`: one `GROUP BY` query that returns the total and one count per priority.
 Records with no label are listed but never matched by a text search.
+
+## Phase 06 additions (no schema change)
+
+The schema stayed at version 2; no migration was needed. The Incidents screens use `emergency_incidents` and the existing optional `victims_casualties.incident_id` link.
+
+**Status values.** The Phase 06 brief suggested ACTIVE, ON_HOLD and CLOSED. The documented workflow since Phase 04 is OPEN, IN_PROGRESS and CLOSED (a CHECK rule in the table), so it was kept: OPEN = reported and active, IN_PROGRESS = response under way, CLOSED = finished. There is no ON_HOLD. Changing the CHECK rule would mean rebuilding the table that the victims table points to, which was judged riskier than useful.
+
+New in `incidentRepository`:
+- `listIncidents({ search, status, orderBy, limit })` now returns each incident with `victimCount` (a subquery on `victims_casualties`). `search` matches the title or the description (partial, case-insensitive for ASCII letters, spaces at the ends ignored, `%` and `_` match themselves, always a bound parameter). `orderBy: "active-first"` puts OPEN and IN_PROGRESS before CLOSED, then most recently updated first; the default is still newest created first.
+- `countIncidentsByStatus()`: total plus one count per status (`GROUP BY`).
+- `updateIncident` (existing) sets `closed_at` when the status becomes CLOSED and clears it on reopening; the table enforces that `closed_at` is set exactly when the status is CLOSED.
+
+New in `victimRepository`:
+- `setVictimIncident(victimId, incidentId | null)`: links a victim to an incident, or unlinks it with `null`, in one transaction. It checks that the victim and the incident exist (otherwise `not-found`) and changes only `incident_id` and `updated_at`.
+- `listVictims({ unlinked: true })` returns only victims with no incident; `listVictims({ incidentId })` returns the linked ones.
+
+New `rescuerRepository.getRescuer(id)`: used to show who reported an incident.
+
+Relationship rules: a victim may have no incident; linking never creates incidents; closing or unlinking never deletes victims; deleting an incident that still has victims is refused by the foreign key (`ON DELETE RESTRICT`). A victim can be linked to a closed incident (for record keeping).

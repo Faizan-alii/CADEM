@@ -25,6 +25,7 @@ export function isIncidentStatus(value: unknown): value is IncidentStatus {
 
 // Limits shared by the schema, the repositories and the forms.
 export const VICTIM_LIMITS = { labelMax: 80, notesMax: 500, ageMax: 120 } as const;
+export const INCIDENT_LIMITS = { titleMax: 120, descriptionMax: 2000 } as const;
 
 // Text shown on screen for each stored value (the stored values never change).
 export const TRIAGE_LABELS: Record<TriagePriority, string> = {
@@ -32,6 +33,11 @@ export const TRIAGE_LABELS: Record<TriagePriority, string> = {
   URGENT: "Urgent",
   DELAYED: "Delayed",
   DECEASED: "Deceased",
+};
+export const INCIDENT_STATUS_LABELS: Record<IncidentStatus, string> = {
+  OPEN: "Open",
+  IN_PROGRESS: "In progress",
+  CLOSED: "Closed",
 };
 export const VICTIM_STATUS_LABELS: Record<VictimStatus, string> = {
   REGISTERED: "Registered",
@@ -66,6 +72,10 @@ export type Victim = {
   createdAt: string;
   updatedAt: string;
 };
+
+// An incident together with how many victims are linked to it (counted from the database).
+export type IncidentSummary = Incident & { victimCount: number };
+export type IncidentCounts = { total: number } & Record<IncidentStatus, number>;
 
 export type VictimCounts = { total: number } & Record<TriagePriority, number>;
 

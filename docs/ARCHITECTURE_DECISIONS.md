@@ -44,3 +44,13 @@
 8. **No delete or archive** in this phase. The repository keeps `deleteVictim` for tests only; no screen calls it.
 9. **No incident picker.** Incident management is a later phase, so the form does not offer one and never creates incidents. The details screen shows an incident title only if the stored link points to an incident that exists.
 10. **Counts come from one `GROUP BY` query** on every screen load; nothing is cached or hardcoded.
+
+## Phase 06
+1. **No schema change and no migration.** `emergency_incidents` and `victims_casualties.incident_id` from Phase 04 already cover incidents and links.
+2. **Existing status workflow kept** (OPEN, IN_PROGRESS, CLOSED) instead of the suggested ACTIVE, ON_HOLD, CLOSED. Reason: it is already documented and enforced by a CHECK rule, and changing that rule means rebuilding a table that other tables reference. See `docs/DATABASE_SCHEMA.md`.
+3. **Incidents is a nested stack** (`src/app/incidents/`: list, new, `[id]`, `[id]/edit`, `[id]/link`), the same pattern as Victims, inside the existing headless tab and lock gate. It replaces the placeholder `src/app/incidents.tsx`, which must be deleted by hand when the ZIP is extracted over an older project.
+4. **Status is changed only by an explicit action** on the details screen (choose, then press Update). The create and edit forms do not carry a status. Closing or reopening never touches victims.
+5. **Linking uses the existing `incident_id` column.** `setVictimIncident` is one transaction that checks both records. The link picker offers only unassigned victims; moving a victim means removing it first, which asks for a second confirmation. Victims are never deleted by any incident action.
+6. **Linked-victim counts and status counts come from SQL** (a subquery and a `GROUP BY`), never from cached or hardcoded numbers.
+7. **Details screens that must refresh after their own actions use a `reload` counter in a normal `useEffect`.** A `useFocusEffect` callback whose only link to `reload` was its dependency list did not run again, because the React Compiler ignores a dependency that the body does not use (found in a browser test). Focus events just bump the counter.
+8. **A shared `likePattern` helper** (in `src/data/validation.ts`) now serves victim and incident search.

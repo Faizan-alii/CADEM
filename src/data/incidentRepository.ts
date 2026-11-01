@@ -1,9 +1,19 @@
 import { withDatabase, withTransaction } from "./database";
 import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
-import { INCIDENT_STATUSES, type Incident, type IncidentStatus, isIncidentStatus } from "./models";
 import {
+  INCIDENT_LIMITS,
+  INCIDENT_STATUSES,
+  type Incident,
+  type IncidentCounts,
+  type IncidentStatus,
+  type IncidentSummary,
+  isIncidentStatus,
+} from "./models";
+import {
+  SEARCH_MAX,
   clampLimit,
+  likePattern,
   optionalText,
   requireId,
   requireOneOf,
@@ -22,8 +32,8 @@ type IncidentRow = {
 };
 
 const COLUMNS = "id, title, description, status, reported_by, created_at, updated_at, closed_at";
-const TITLE_MAX = 120;
-const DESCRIPTION_MAX = 2000;
+const TITLE_MAX = INCIDENT_LIMITS.titleMax;
+const DESCRIPTION_MAX = INCIDENT_LIMITS.descriptionMax;
 
 function toIncident(row: IncidentRow): Incident {
   if (!isIncidentStatus(row.status)) {
@@ -79,22 +89,65 @@ export async function getIncident(id: string): Promise<Incident | null> {
   }
 }
 
-// Newest first. Default limit 100, maximum 500.
-export async function listIncidents(options: { status?: IncidentStatus; limit?: number } = {}): Promise<Incident[]> {
+export type IncidentListOptions = {
+  status?: IncidentStatus;
+  // Partial, case-insensitive (ASCII letters) match on the title or the description.
+  search?: string;
+  // "newest" (default): most recently created first.
+  // "active-first": Open and In progress before Closed, then most recently updated first.
+  orderBy?: "newest" | "active-first";
+  limit?: number; // default 100, maximum 500
+};
+
+type IncidentSummaryRow = IncidentRow & { victim_count: number };
+
+// Each incident comes with its linked-victim count, counted by the database.
+export async function listIncidents(options: IncidentListOptions = {}): Promise<IncidentSummary[]> {
   try {
     const limit = clampLimit(options.limit);
     const status = options.status === undefined ? null : requireOneOf(options.status, INCIDENT_STATUSES, "Status");
+    const term = (options.search ?? "").trim().slice(0, SEARCH_MAX);
+    const pattern = term.length > 0 ? likePattern(term) : null;
+    const orderBy = requireOneOf(options.orderBy ?? "newest", ["newest", "active-first"] as const, "Order");
+    const order =
+      orderBy === "active-first"
+        ? "CASE i.status WHEN 'CLOSED' THEN 1 ELSE 0 END, i.updated_at DESC, i.id"
+        : "i.created_at DESC, i.id";
     const rows = await withDatabase((db) =>
-      db.getAllAsync<IncidentRow>(
-        `SELECT ${COLUMNS} FROM emergency_incidents
-         WHERE (? IS NULL OR status = ?)
-         ORDER BY created_at DESC, id LIMIT ?`,
+      db.getAllAsync<IncidentSummaryRow>(
+        `SELECT i.id, i.title, i.description, i.status, i.reported_by, i.created_at, i.updated_at, i.closed_at,
+                (SELECT COUNT(*) FROM victims_casualties v WHERE v.incident_id = i.id) AS victim_count
+         FROM emergency_incidents i
+         WHERE (? IS NULL OR i.status = ?)
+           AND (? IS NULL OR i.title LIKE ? ESCAPE '\\' OR i.description LIKE ? ESCAPE '\\')
+         ORDER BY ${order} LIMIT ?`,
         status,
         status,
+        pattern,
+        pattern,
+        pattern,
         limit,
       ),
     );
-    return rows.map(toIncident);
+    return rows.map((row) => ({ ...toIncident(row), victimCount: row.victim_count }));
+  } catch (error) {
+    throw toDataError(error);
+  }
+}
+
+// Real totals from the database: all incidents and one count per status.
+export async function countIncidentsByStatus(): Promise<IncidentCounts> {
+  try {
+    const rows = await withDatabase((db) =>
+      db.getAllAsync<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM emergency_incidents GROUP BY status"),
+    );
+    const counts: IncidentCounts = { total: 0, OPEN: 0, IN_PROGRESS: 0, CLOSED: 0 };
+    for (const row of rows) {
+      if (!isIncidentStatus(row.status)) throw new DataError("invalid-data", "Incident row has an unknown status.");
+      counts[row.status] = row.n;
+      counts.total += row.n;
+    }
+    return counts;
   } catch (error) {
     throw toDataError(error);
   }
