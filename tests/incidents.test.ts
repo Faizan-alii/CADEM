@@ -170,6 +170,31 @@ if (PHASE === "all") {
     assert.ok(await getVictim(free.id), "the victim record survived");
   });
 
+  test("create victim with an incident: saves the id, null without one, stale or empty id rejected", async () => {
+    const incident = await make("Chosen at creation");
+    const withLink = await victim("Created with link", incident.id);
+    assert.equal(withLink.incidentId, incident.id);
+    assert.deepEqual(await getVictim(withLink.id), withLink);
+    assert.ok((await listVictims({ incidentId: incident.id })).some((v) => v.id === withLink.id), "shows on the incident");
+    assert.equal((await listIncidents({ search: "Chosen at creation" }))[0].victimCount, 1);
+
+    const none = await createVictim({ label: "No link", triagePriority: "DELAYED", incidentId: null, createdBy: RESCUER });
+    assert.strictEqual((await getVictim(none.id))?.incidentId, null, "stored as NULL");
+    const omitted = await createVictim({ label: "Omitted", triagePriority: "DELAYED", createdBy: RESCUER });
+    assert.strictEqual((await getVictim(omitted.id))?.incidentId, null);
+
+    const before = (await listVictims({ limit: 500 })).length;
+    await assert.rejects(victim("Stale link", "deleted-incident-id"), code("not-found"));
+    await assert.rejects(victim("Empty link", ""), code("not-found"));
+    assert.equal((await listVictims({ limit: 500 })).length, before, "rejected create saved nothing");
+
+    // a victim whose incident was deleted before saving is refused
+    const doomed = await make("Doomed");
+    assert.equal(await deleteIncident(doomed.id), true);
+    await assert.rejects(victim("Late link", doomed.id), code("not-found"));
+    assert.equal((await listVictims({ search: "Late link" })).length, 0);
+  });
+
   test("closing an incident never deletes or changes its victims", async () => {
     const incident = await make("To be closed");
     const v1 = await victim("Stays one", incident.id);

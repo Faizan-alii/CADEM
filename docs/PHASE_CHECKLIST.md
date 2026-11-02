@@ -70,10 +70,10 @@ Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
 - [x] No new runtime dependency (one dev dependency, esbuild, for the test runner)
 
 Still to do on the developer side (phone):
-- [ ] First start after the update: profile still there, no need to set up again
-- [ ] Profile screen shows "Schema version 2, foreign keys on"
-- [ ] Restart the app: still the same
-- [ ] Run `npm run test:db` on the PC again (the first Windows run failed through `npx`; the runner was rewritten)
+- [x] First start after the update: profile still there, no need to set up again (developer-reported OK)
+- [x] Profile screen shows "Schema version 2, foreign keys on" (developer-reported OK)
+- [x] Restart the app: still the same (developer-reported OK)
+- [x] Run `npm run test:db` on the PC again (the first Windows run failed through `npx`; the runner was rewritten) (ran on the Windows dev PC in Phase 07 session: all steps pass)
 - [ ] Upload the finished phase to GitHub
 
 Not applicable: lint (no ESLint config). Not built on purpose: victim, incident, inventory and sync screens.
@@ -114,11 +114,45 @@ Verified in the sandbox (see `docs/DEVELOPMENT_LOG.md`):
 - [x] TypeScript passes (app and tests); Android bundle builds; no new dependency; no schema change
 
 Still to do on the developer side (phone):
-- [ ] **Delete the old `src\app\incidents.tsx`**, restart with `npx expo start -c`, reload Expo Go
-- [ ] Run the Incident steps in the README on the phone, including airplane mode and a full app restart
-- [ ] Check the forms with the Android keyboard open (the description field especially) and that nothing is hidden behind the bottom bar
-- [ ] Check the Android back button on every Incidents screen
-- [ ] Phase 04 phone check and `npm run test:db` on Windows (still open from before)
+- [x] **Delete the old `src\app\incidents.tsx`**, restart with `npx expo start -c`, reload Expo Go (developer-reported OK)
+- [x] Run the Incident steps in the README on the phone, including airplane mode and a full app restart (developer-reported OK)
+- [x] Check the forms with the Android keyboard open (the description field especially) and that nothing is hidden behind the bottom bar (developer-reported OK)
+- [x] Check the Android back button on every Incidents screen (developer-reported OK)
+- [x] Phase 04 phone check and `npm run test:db` on Windows (still open from before) (both reported OK)
 - [ ] Upload the finished phase to GitHub
 
 Not applicable: lint (no ESLint config). Not built on purpose: incident delete, ON_HOLD status, GPS or location, QR, sync.
+
+## Phase 06 follow-up — Incident choice on Add victim
+
+Verified on the PC (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Victim without incident saves `NULL`; with an incident saves its id; it shows under that incident (Node tests)
+- [x] Stale, empty or deleted incident id rejected, nothing saved (Node tests)
+- [x] TypeScript (app and tests) and `npm run test:db` pass; no schema change, no new dependency
+
+Still to do on the developer side (phone):
+- [ ] Add a victim with no incident, then with one; check it under that incident; try Clear incident
+- [ ] With no incidents at all, the form shows "No incidents available" and still saves
+- [ ] Check the selector with the Android keyboard and back button
+
+## Phase 07 — Emergency inventory
+
+Verified on the PC (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Supplies load from SQLite; an empty database gives an empty list
+- [x] A valid supply can be created; blank name or unit, empty, negative, decimal, non-numeric and too large numbers are rejected; nothing becomes 0 silently
+- [x] Details read back the saved values; a missing id gives null / "not found"
+- [x] Edit changes the same record (same ID, no copy, update time moves); invalid edit changes nothing
+- [x] Low stock when quantity <= minimum, not low above it (list and details use the same function)
+- [x] Search by name (partial, case-insensitive, trimmed, `%` and `_` literal); no-match state exists
+- [x] Duplicate name + unit is refused, not merged
+- [x] Records survive a restart (new process)
+- [x] Victim and incident tests still pass; TypeScript (app and tests) passes; no schema change, no new dependency
+
+Still to do on the developer side (phone):
+- [x] **Delete the old `src\app\inventory.tsx`** if it is still there, then `npx expo start -c` and reload Expo Go (developer-reported OK)
+- [x] Run the Inventory steps in the README (add, invalid input, duplicate, edit, low stock, search, airplane mode, restart) (developer-reported OK)
+- [x] Check the forms with the Android keyboard and the Android back button on every Inventory screen (developer-reported OK)
+- [x] Phase 06 and Phase 04 phone checks (still open from before) (developer-reported OK)
+- [ ] Upload the finished phase to GitHub
+
+Not applicable: lint (no ESLint config). Not built on purpose: delete, restocking, sync, QR.

@@ -95,8 +95,16 @@ export async function createVictim(input: NewVictim): Promise<Victim> {
       updatedAt: "",
     };
     victim.updatedAt = victim.createdAt;
-    await withDatabase((db) =>
-      db.runAsync(
+    // The check and the insert share one transaction, so the incident cannot vanish in between.
+    await withTransaction(async (db) => {
+      if (victim.incidentId !== null) {
+        const incident = await db.getFirstAsync<{ id: string }>(
+          "SELECT id FROM emergency_incidents WHERE id = ?",
+          victim.incidentId,
+        );
+        if (!incident) throw new DataError("not-found", "Incident not found.");
+      }
+      await db.runAsync(
         `INSERT INTO victims_casualties (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         victim.id,
         victim.incidentId,
@@ -108,8 +116,8 @@ export async function createVictim(input: NewVictim): Promise<Victim> {
         victim.createdBy,
         victim.createdAt,
         victim.updatedAt,
-      ),
-    );
+      );
+    });
     return victim;
   } catch (error) {
     throw toDataError(error);

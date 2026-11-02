@@ -59,6 +59,7 @@ const migration = await bundle("migration");
 const auth = await bundle("auth");
 const victims = await bundle("victims");
 const incidents = await bundle("incidents");
+const inventory = await bundle("inventory");
 const dbFile = (name) => {
   const file = join(buildDir, `${name}.db`);
   rmSync(file, { force: true });
@@ -79,6 +80,12 @@ node("incidents: form rules, search, filters, counts, status, edits, linking", i
 const incidentRestart = dbFile("incidents-restart");
 node("incidents: restart write (process 1)", incidents, { PHASE: "write", TEST_DB_FILE: incidentRestart });
 node("incidents: restart read, status and links (process 2)", incidents, { PHASE: "read", TEST_DB_FILE: incidentRestart });
+
+node("inventory: form rules, low stock, search, create, edit, duplicates", inventory);
+
+const inventoryRestart = dbFile("inventory-restart");
+node("inventory: restart write (process 1)", inventory, { PHASE: "write", TEST_DB_FILE: inventoryRestart });
+node("inventory: restart read (process 2)", inventory, { PHASE: "read", TEST_DB_FILE: inventoryRestart });
 
 const restart = dbFile("restart");
 const written = node("restart: write records (process 1)", database, { PHASE: "write", TEST_DB_FILE: restart });

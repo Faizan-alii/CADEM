@@ -143,3 +143,34 @@ Tests actually run (assistant sandbox; NOT on the phone):
 - Lint: not run (no ESLint config).
 
 Not verified: everything on the real phone (layout, keyboard with the description field, Android back button, SQLite on Android), Hermes date formatting, the update-time change in the UI (covered by the Node tests, not visible in the browser because times show to the minute).
+
+## Phase 06 follow-up — Choose an incident while adding a victim
+
+Scope: an optional **Incident** field on the Add victim form. It is a second entry point to the existing `victims_casualties.incident_id` link (nullable, FK to `emergency_incidents`); no schema change, no migration, no new dependency, no second relationship.
+
+Decisions: the picker lists incidents with the same ordering as the incident list (open and in-progress first), each with its status word. No status is excluded, because the app has no rule that makes an incident ineligible (a victim can already be linked to a closed incident from the incident side). Nothing is pre-selected; "Clear incident" returns to no link. Editing a victim does not show the field and never touches the link (`VictimFormData.incidentId` is only set by the Add form).
+
+Files modified: `src/components/victims/VictimForm.tsx` (`offerIncident` prop, picker, empty and error messages), `src/app/victims/new.tsx` (passes the prop, clear message when the incident is gone), `src/victims/victimForm.ts` (optional `incidentId` on the form data), `src/data/victimRepository.ts` (`createVictim` checks that the incident exists, in the same transaction as the insert; missing or empty id gives `not-found` instead of a raw foreign-key error), `tests/incidents.test.ts` (new test), `tests/database.test.ts` (one assertion: nonexistent incident now `not-found`), docs, README.
+
+Tests actually run (sandbox/PC, NOT on the phone): `npx tsc --noEmit` passed; `npm run typecheck:tests` passed; `npm run test:db` passed (incidents now 7 steps). New test covers: link saved with the right id and shown under the incident (list and victim count), `NULL` with `null` or no incident, stale, empty and just-deleted incident ids rejected with nothing saved. Not tested: the UI on a phone or in a browser (selector rendering, empty-list message, Clear button, Android keyboard); lint not run.
+
+## Phase 07 — Emergency inventory
+
+Scope: inventory list with name search and low-stock label; add, details and edit for supplies; loading, empty, no-match, success and error states. No delete, sync, QR or restocking logic.
+
+Starting point: the `inventory_supplies` table and `inventoryRepository` (create, get, list, update, test-only delete) already existed from Phase 04. The table has `updated_by` and `updated_at` but no `created_at`, quantities are INTEGER >= 0, and a unique index on name + unit (NOCASE) already defines the duplicate policy. No migration, no schema change, no new dependency.
+
+Decisions: whole-number quantities only (matches the INTEGER column). Low stock = quantity <= minimum stock, one function `isLowStock` in `src/data/models.ts`. Duplicates are refused with a clear message (same name and unit, any letter case); the same name with another unit is allowed. The list stays alphabetical (the existing repository order). No delete, because the project has no deletion policy.
+
+Files created: `src/app/inventory/` (`_layout`, `index`, `new`, `[id]/index`, `[id]/edit`); `src/inventory/supplyForm.ts`; `src/components/inventory/` (`StockBadge`, `SupplyCard`, `SupplyForm`); `tests/inventory.test.ts`.
+Files modified: `src/data/inventoryRepository.ts` (name search; limits moved to `SUPPLY_LIMITS`), `src/data/models.ts` (`SUPPLY_LIMITS`, `isLowStock`), `src/app/index.tsx` (Inventory card says "Ready to use"), `tests/run.mjs`, README and docs. Removed: `src/app/inventory.tsx` (the placeholder).
+
+Tests actually run (PC, NOT on the phone): `npx tsc --noEmit` passed (typed routes regenerated with a short `npx expo start`); `npm run typecheck:tests` passed; `npm run test:db` passed, including 7 new inventory steps plus a 2-process restart check (form rules, low-stock boundaries, search incl. `%`, `_` and a SQL-injection string, create, invalid input, duplicates, edit keeps the ID and creates no copy, missing item, persistence after restart). The first run of the new test failed once because of a wrong expectation in the test itself (fixed, code unchanged).
+
+Not verified: the screens on a phone or in a browser (layout, Android keyboard, back button, airplane mode, Hermes date formatting), "screen shows the list after navigating away" (written the same way as Incidents, not run). Lint not run (no ESLint config).
+
+## Phone checks reported and repository check
+
+The developer reported that the phone checks for Phase 04 (profile kept, schema version shown), Phase 06 (incidents) and Phase 07 (inventory) all passed. The individual items were not reported one by one. The small Phase 06 follow-up (incident choice on Add victim) was not named explicitly, so its checklist items stay open. `npm run test:db` was run on the Windows dev PC and passes.
+
+Repository check before the push: `.gitignore` covers `node_modules/`, `.expo/`, `expo-env.d.ts`, `.tests-build/`, `.env*` (except `.env.example`), keys and certificates (`*.jks`, `*.key`, `*.pem`, `*.p12`, `*.p8`), `/android`, `/ios`. No ignored or secret-looking file is tracked, and a search found no hard-coded password, token or API key. Remote `origin` is `https://github.com/Faizan-alii/CADEM.git`. Known: `LICENSE` is Expo's template license, not a CADEM license.

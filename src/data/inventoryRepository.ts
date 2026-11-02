@@ -1,8 +1,8 @@
 import { withDatabase, withTransaction } from "./database";
 import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
-import type { Supply } from "./models";
-import { clampLimit, requireText, requireWholeNumber } from "./validation";
+import { SUPPLY_LIMITS, type Supply } from "./models";
+import { SEARCH_MAX, clampLimit, likePattern, requireText, requireWholeNumber } from "./validation";
 
 type SupplyRow = {
   id: string;
@@ -15,9 +15,9 @@ type SupplyRow = {
 };
 
 const COLUMNS = "id, name, quantity, unit, min_stock, updated_by, updated_at";
-const NAME_MAX = 80;
-const UNIT_MAX = 20;
-const QUANTITY_MAX = 1_000_000;
+const NAME_MAX = SUPPLY_LIMITS.nameMax;
+const UNIT_MAX = SUPPLY_LIMITS.unitMax;
+const QUANTITY_MAX = SUPPLY_LIMITS.quantityMax;
 
 function toSupply(row: SupplyRow): Supply {
   if (typeof row.quantity !== "number" || typeof row.min_stock !== "number") {
@@ -78,12 +78,19 @@ export async function getSupply(id: string): Promise<Supply | null> {
 }
 
 // Alphabetical. Default limit 100, maximum 500.
-export async function listSupplies(options: { limit?: number } = {}): Promise<Supply[]> {
+// search: partial, case-insensitive (ASCII) match on the name; spaces at both ends are ignored.
+export async function listSupplies(options: { search?: string; limit?: number } = {}): Promise<Supply[]> {
   try {
     const limit = clampLimit(options.limit);
+    const term = (options.search ?? "").trim().slice(0, SEARCH_MAX);
+    const pattern = term.length > 0 ? likePattern(term) : null;
     const rows = await withDatabase((db) =>
       db.getAllAsync<SupplyRow>(
-        `SELECT ${COLUMNS} FROM inventory_supplies ORDER BY name COLLATE NOCASE, unit COLLATE NOCASE LIMIT ?`,
+        `SELECT ${COLUMNS} FROM inventory_supplies
+         WHERE (? IS NULL OR name LIKE ? ESCAPE '\\')
+         ORDER BY name COLLATE NOCASE, unit COLLATE NOCASE LIMIT ?`,
+        pattern,
+        pattern,
         limit,
       ),
     );

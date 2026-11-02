@@ -157,7 +157,7 @@ if (PHASE === "all") {
     await rejectsCode(createVictim({ triagePriority: "URGENT", ageYears: 12.5, createdBy: "r1" }), "invalid-input");
     await rejectsCode(createVictim({ triagePriority: "URGENT", notes: "x".repeat(501), createdBy: "r1" }), "invalid-input");
     await rejectsCode(createVictim({ triagePriority: "URGENT", createdBy: "ghost" }), "foreign-key");
-    await rejectsCode(createVictim({ triagePriority: "URGENT", incidentId: "ghost", createdBy: "r1" }), "foreign-key");
+    await rejectsCode(createVictim({ triagePriority: "URGENT", incidentId: "ghost", createdBy: "r1" }), "not-found"); // checked before the insert
     await rejectsCode(updateVictim("nope", { notes: "x" }), "not-found");
     await rejectsCode(deleteIncident(incident.id), "foreign-key"); // a victim still points at it
     assert.equal(await deleteVictim(v.id), true);

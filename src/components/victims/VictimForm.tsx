@@ -1,17 +1,20 @@
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Text, View } from "react-native";
 
 import { Button } from "@/components/Button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ChoiceGroup";
 import { StatusIndicator } from "@/components/StatusIndicator";
 import { TextField } from "@/components/TextField";
-import { spacing, triageColors } from "@/constants/theme";
+import { colors, incidentStatusColors, spacing, triageColors, typography } from "@/constants/theme";
+import { listIncidents } from "@/data/incidentRepository";
 import {
+  INCIDENT_STATUS_LABELS,
   TRIAGE_LABELS,
   TRIAGE_PRIORITIES,
   VICTIM_LIMITS,
   VICTIM_STATUSES,
   VICTIM_STATUS_LABELS,
+  type IncidentSummary,
   type Victim,
 } from "@/data/models";
 import {
@@ -31,6 +34,8 @@ const STATUS_OPTIONS: readonly ChoiceOption<(typeof VICTIM_STATUSES)[number]>[] 
 
 type VictimFormProps = {
   initial?: Victim;
+  // Adds the optional Incident field. Used by the Add screen only; editing leaves the link alone.
+  offerIncident?: boolean;
   submitLabel: string;
   // Saves the record. Resolves only after the database has answered.
   onSubmit: (data: VictimFormData) => Promise<{ ok: true } | { ok: false; message: string }>;
@@ -39,7 +44,7 @@ type VictimFormProps = {
 
 // Used for both adding and editing. Nothing is pre-selected for triage priority on a new record:
 // the rescuer must choose it.
-export function VictimForm({ initial, submitLabel, onSubmit, onCancel }: VictimFormProps) {
+export function VictimForm({ initial, offerIncident = false, submitLabel, onSubmit, onCancel }: VictimFormProps) {
   const [values, setValues] = useState<VictimFormValues>({
     label: initial?.label ?? "",
     ageText: initial?.ageYears != null ? String(initial.ageYears) : "",
@@ -50,6 +55,24 @@ export function VictimForm({ initial, submitLabel, onSubmit, onCancel }: VictimF
   const [errors, setErrors] = useState<VictimFormErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // undefined = loading. The same existing rules as the incident list: no status is excluded.
+  const [incidents, setIncidents] = useState<IncidentSummary[] | null | undefined>(undefined);
+  const [incidentId, setIncidentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!offerIncident) return;
+    let cancelled = false;
+    listIncidents({ orderBy: "active-first", limit: 100 })
+      .then((list) => {
+        if (!cancelled) setIncidents(list);
+      })
+      .catch(() => {
+        if (!cancelled) setIncidents(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [offerIncident]);
 
   function change<K extends keyof VictimFormValues>(key: K, value: VictimFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -65,7 +88,7 @@ export function VictimForm({ initial, submitLabel, onSubmit, onCancel }: VictimF
     }
     setErrors({});
     setBusy(true);
-    const saved = await onSubmit(result.data);
+    const saved = await onSubmit(offerIncident ? { ...result.data, incidentId } : result.data);
     setBusy(false);
     // On success the screen navigates away; on failure everything typed stays.
     if (!saved.ok) setFailure(saved.message);
@@ -119,6 +142,44 @@ export function VictimForm({ initial, submitLabel, onSubmit, onCancel }: VictimF
         multiline
         autoComplete="off"
       />
+      {offerIncident ? (
+        <View style={{ gap: spacing.sm }}>
+          {incidents === undefined ? (
+            <Text style={{ ...typography.supporting, color: colors.textSecondary }}>Incident (optional): loading...</Text>
+          ) : incidents === null ? (
+            <Text style={{ ...typography.supporting, color: colors.textSecondary }}>
+              Incident (optional): the list could not be loaded. You can still save the victim without one.
+            </Text>
+          ) : incidents.length === 0 ? (
+            <>
+              <Text style={{ ...typography.supporting, fontWeight: "700", color: colors.textPrimary }}>Incident (optional)</Text>
+              <Text style={{ ...typography.supporting, color: colors.textSecondary }}>
+                No incidents available. You can save the victim without one and link it later.
+              </Text>
+            </>
+          ) : (
+            <>
+              <ChoiceGroup
+                label="Incident (optional)"
+                options={incidents.map((incident) => ({
+                  value: incident.id,
+                  label: `${incident.title} (${INCIDENT_STATUS_LABELS[incident.status]})`,
+                  color: incidentStatusColors[incident.status],
+                }))}
+                value={incidentId}
+                onChange={setIncidentId}
+                disabled={busy}
+              />
+              <Text style={{ ...typography.supporting, color: colors.textSecondary }}>
+                {incidentId === null ? "No incident selected." : "Incident selected."}
+              </Text>
+              {incidentId !== null ? (
+                <Button label="Clear incident" variant="secondary" onPress={() => setIncidentId(null)} disabled={busy} />
+              ) : null}
+            </>
+          )}
+        </View>
+      ) : null}
       {failure ? <StatusIndicator label={failure} variant="alert" /> : null}
       <Button label={submitLabel} onPress={submit} busy={busy} />
       <Button label="Cancel" variant="secondary" onPress={onCancel} disabled={busy} />

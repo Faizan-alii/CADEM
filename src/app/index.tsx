@@ -49,6 +49,7 @@ export default function Dashboard() {
         title="Inventory"
         description="Track emergency supplies and stock."
         href="/inventory"
+        statusText="Ready to use"
       />
       <ModuleCard
         title="Sync Center"

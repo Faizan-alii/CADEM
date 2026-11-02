@@ -2,7 +2,7 @@
 
 **Context-Aware Disaster Emergency Mesh**: an offline-first Android app for emergency rescue teams.
 
-**Status: Phase 06.** Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. Inventory and Sync Center are still placeholder screens. Everything is saved in the local SQLite database on the phone and needs no internet.
+**Status: Phase 07.** Inventory works: you can add, search, view and edit emergency supplies, and low-stock items are marked. Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. Sync Center is still a placeholder screen. Everything is saved in the local SQLite database on the phone and needs no internet.
 
 ## Stack
 
@@ -18,6 +18,23 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 3. In the VS Code terminal install the exact locked packages: `npm ci` (no new packages this phase, but it is the safe command)
 4. Start the server: `npx expo start -c`
 5. On your Android phone open **Expo Go** (same Wi-Fi as the PC) and scan the QR code.
+
+## Inventory (Phase 07)
+
+- **List**: all saved supplies in alphabetical order, each with quantity, unit, minimum stock and a **LOW STOCK** or **STOCK OK** label. Search looks at the supply name; spaces at the ends are ignored.
+- **Low stock rule**: an item is low when its quantity is **equal to or below** its minimum stock.
+- **Add / Edit**: name, unit, quantity and minimum stock are all required. Quantities are whole numbers (no decimals, no negatives). Editing changes the same record and refreshes the update time and the updater.
+- **Duplicates**: the same name and unit (upper or lower case does not matter) cannot be saved twice. The app shows a message and changes nothing. The same name with another unit is allowed.
+- There is no delete button on purpose.
+
+### Try it on the phone (Inventory)
+
+1. Open the **Inventory** tab: with no supplies it says "No supplies yet".
+2. **Add Supply**: leave a field empty, then type `abc` or a decimal: you must see an error and nothing is saved. Then save "Bandages", unit "box", quantity 20, minimum 5: the details screen shows STOCK OK.
+3. Add "Water", unit "pack", quantity 3, minimum 10: the list shows LOW STOCK. Try the same name and unit again: it is refused.
+4. Open an item, **Edit supply**, change the quantity to equal the minimum: it becomes LOW STOCK. Go back: the list shows the new value.
+5. Search part of a name; search something that does not exist ("No matching items").
+6. Airplane mode on, close and reopen the app: the supplies are still there.
 
 ## Incident management (Phase 06)
 
@@ -39,6 +56,7 @@ Open the **Incidents** tab. What you can do:
 6. Register two or three victims in the **Victims** tab first. Then open an incident, press **Link a victim**, pick one, confirm. Check the linked count on the incident and on the list card.
 7. Press **Remove from incident**, press Cancel (still linked), then remove and confirm (the victim is not deleted, check the Victims tab).
 8. Close an incident that has victims: they stay linked and stay in the Victims tab.
+9. In **Victims > Add victim**, the optional **Incident** field lists existing incidents. Pick one and save: the victim appears on that incident. Press **Clear incident** to go back to none. With no incidents, the form says so and saves normally.
 9. Turn on airplane mode and repeat steps 3 to 7. Then close Expo Go completely, open the app, unlock: everything is still there.
 10. Try the Android back button on each Incidents screen.
 
@@ -101,8 +119,8 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 
 ## Layout
 
-- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `victims/` and `incidents/` have the list, create, details and edit screens (incidents also has the link-a-victim screen).
-- `src/victims/`, `src/incidents/`: form rules (and time formatting) for the Victims and Incidents screens.
+- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `victims/`, `incidents/` and `inventory/` have the list, create, details and edit screens (incidents also has the link-a-victim screen).
+- `src/victims/`, `src/incidents/`, `src/inventory/`: form rules (and time formatting) for the Victims and Incidents screens.
 - `src/auth/`: PIN and profile rules (`authService.ts`), React wrapper (`AuthProvider.tsx`), validation.
 - `src/security/`: PIN hashing and storage (SecureStore).
 - `src/data/`: database, schema and migrations, models, repositories. See `docs/DATABASE_SCHEMA.md`.
@@ -110,4 +128,8 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 - `src/components/`, `src/screens/`, `src/constants/`: UI building blocks, setup and lock screens, design tokens and policy values.
 - `docs/`: database schema, security notes, design system, architecture decisions, setup, development log, phase checklist, project state.
 
-## Next: Phase 07 (not started).
+## Removed file
+
+Phase 07 replaces the placeholder `src/app/inventory.tsx` with the `src/app/inventory/` folder. If you copy this project over an older one by hand, delete the old `inventory.tsx` yourself, otherwise it hides the new screens.
+
+## Next: Phase 08 (not started).

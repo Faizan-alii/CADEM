@@ -2,7 +2,7 @@
 
 Short continuity summary. It does not replace reading the real source files. Before a phase, open the files that will change, plus `package.json` and `app.json`.
 
-Last updated: end of Phase 06. Phase 07 not started.
+Last updated: end of Phase 07. Phase 08 not started.
 
 ## Status
 
@@ -12,10 +12,11 @@ Last updated: end of Phase 06. Phase 07 not started.
 | 01 Project foundation | Complete |
 | 02 Design system, shell, navigation | Complete |
 | 03 Rescuer profile, PIN, offline access | Complete (approved after phone testing) |
-| 04 SQLite database foundation | Built and tested in the sandbox; the developer moved on, phone check results not reported |
+| 04 SQLite database foundation | Complete (phone check reported OK) |
 | 05 Victim management and rapid triage | Complete (developer reported all phone tests passed and approved it) |
-| 06 Incident management | Built and tested in the sandbox; phone check pending |
-| 07 | Not started |
+| 06 Incident management | Complete (phone checks reported OK) |
+| 07 Emergency inventory | Complete (phone checks reported OK) |
+| 08 | Not started |
 
 ## Stack and environment
 
@@ -36,12 +37,12 @@ Last updated: end of Phase 06. Phase 07 not started.
 ```
 src/app/         _layout.tsx (gate + shell), index.tsx (Dashboard), profile.tsx (hidden tab),
                  victims/ and incidents/ (each: _layout stack, index list, new, [id]/index details, [id]/edit;
-                 incidents also [id]/link), inventory, sync (placeholders)
+                 incidents also [id]/link), inventory/ (same four screens), sync (placeholder)
 src/auth/        authService.ts, AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 src/security/    pinHash.ts, pinStore.ts
 src/data/        database.ts, schema.ts (MIGRATIONS), models.ts, errors.ts, ids.ts, validation.ts (incl. likePattern),
                  profileRepository, incidentRepository, victimRepository, inventoryRepository, rescuerRepository, types.ts
-src/victims/     victimForm.ts, format.ts      src/incidents/  incidentForm.ts
+src/victims/     victimForm.ts, format.ts      src/incidents/  incidentForm.ts      src/inventory/  supplyForm.ts
 src/components/  Screen, ScreenHeading, SectionHeading, StatusIndicator, EmptyState, ModuleCard, ModulePlaceholder,
                  NavItem, Button, TextField, PinField, ChoiceGroup, FieldError, profile/*,
                  victims/{TriageBadge,VictimCard,VictimForm}, incidents/{IncidentStatusBadge,IncidentCard,IncidentForm,LinkedVictimRow}
@@ -56,7 +57,9 @@ docs/            DATABASE_SCHEMA, SECURITY_NOTES, DESIGN_SYSTEM, ARCHITECTURE_DE
 
 - Phase 02 to 05: Dashboard and bottom navigation; local profile with 6-digit PIN, lock and throttling; database schema version 2 with migrations and integrity checks; Victims module (list, search, triage filters with counts, add, details, edit, quick triage update).
 - Phase 06: Incidents module. List (open and in-progress first, closed last) with search on title and description, status filter buttons with real counts, and a linked-victim count on each card; create (title required, description optional, starts OPEN, reporter = unlocked profile); details (description, reporter, created, updated, closed time, linked victims); edit (title and description only); explicit status change (Open, In progress, Closed; closing sets `closed_at`, reopening clears it); link and unlink victims with confirmation (the picker offers only unassigned victims). No delete.
-- Not built: inventory and sync screens; delete or archive for victims and incidents; ON_HOLD status.
+- Phase 06 follow-up: the Add victim form has an optional Incident selector (existing incidents, status shown, Clear button, "No incidents available" message). It saves the existing `incident_id`; `createVictim` rejects an incident that does not exist. Edit victim is unchanged. Tested on the PC; the phone report for this small feature was not explicit, so its checklist items stay open.
+- Phase 07: Inventory module. List (alphabetical, search by name, LOW STOCK / STOCK OK label, empty, no-match, loading and error states), add, details (quantity, unit, minimum, last updated, updated by), edit. Whole-number quantities. Low stock = quantity <= minimum stock (`isLowStock` in `models.ts`, used by list and details). Duplicate name + unit (case-insensitive) is refused by the existing unique index, with a message; nothing is merged. No delete. No schema change (the table has `updated_at` but no `created_at`, so no creation time is shown). Dashboard Inventory card says "Ready to use".
+- Not built: sync screen; delete or archive for victims and incidents; ON_HOLD status.
 
 ## Data layer (`src/data/`)
 
@@ -79,13 +82,13 @@ docs/            DATABASE_SCHEMA, SECURITY_NOTES, DESIGN_SYSTEM, ARCHITECTURE_DE
 - PBKDF2 1,500 iterations and a 6-digit PIN: casual-access barrier only (`docs/SECURITY_NOTES.md`).
 - Lists load at most 100 records (a note shows when the limit is hit); no pagination. Search is case-insensitive for ASCII letters only.
 - To move a victim to another incident, remove it from the first one, then link it again. A victim can be linked to a closed incident.
-- Error classification from SQLite messages and the migration are unverified on Android. The Phase 04 phone check and `npm run test:db` on Windows are still open.
+- Error classification from SQLite messages and the migration are unverified on Android. The developer reported the Phase 04, 06 and 07 phone checks OK, and `npm run test:db` passes on the Windows dev PC.
 - Form text is lost if the app locks (background) while a form is open.
 - `local_profile` is an unused legacy table. No sync columns yet. Git: the developer uploads each phase himself.
 
 ## Next phase scope
 
-Phase 07: not yet specified (inventory is the natural next module). Do not start before its prompt.
+Phase 08: not yet specified. Do not start before its prompt.
 
 ## Working rules
 

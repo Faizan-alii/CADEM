@@ -88,3 +88,10 @@ export type Supply = {
   updatedBy: string | null; // rescuer id
   updatedAt: string;
 };
+
+export const SUPPLY_LIMITS = { nameMax: 80, unitMax: 20, quantityMax: 1_000_000 } as const;
+
+// The one low-stock rule, used by the list and the details screen: at or below the minimum.
+export function isLowStock(supply: Pick<Supply, "quantity" | "minStock">): boolean {
+  return supply.quantity <= supply.minStock;
+}

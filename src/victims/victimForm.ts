@@ -24,6 +24,8 @@ export type VictimFormData = {
   triagePriority: TriagePriority;
   status: VictimStatus;
   notes: string | null;
+  // Set only by the Add form (null = no incident). Left out when editing, so an edit never changes the link.
+  incidentId?: string | null;
 };
 
 export type VictimFormResult =
