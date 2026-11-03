@@ -60,6 +60,7 @@ const auth = await bundle("auth");
 const victims = await bundle("victims");
 const incidents = await bundle("incidents");
 const inventory = await bundle("inventory");
+const sync = await bundle("sync");
 const dbFile = (name) => {
   const file = join(buildDir, `${name}.db`);
   rmSync(file, { force: true });
@@ -86,6 +87,8 @@ node("inventory: form rules, low stock, search, create, edit, duplicates", inven
 const inventoryRestart = dbFile("inventory-restart");
 node("inventory: restart write (process 1)", inventory, { PHASE: "write", TEST_DB_FILE: inventoryRestart });
 node("inventory: restart read (process 2)", inventory, { PHASE: "read", TEST_DB_FILE: inventoryRestart });
+
+node("sync: engine, protocol, encryption, sessions", sync);
 
 const restart = dbFile("restart");
 const written = node("restart: write records (process 1)", database, { PHASE: "write", TEST_DB_FILE: restart });

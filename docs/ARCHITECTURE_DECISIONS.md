@@ -54,3 +54,13 @@
 6. **Linked-victim counts and status counts come from SQL** (a subquery and a `GROUP BY`), never from cached or hardcoded numbers.
 7. **Details screens that must refresh after their own actions use a `reload` counter in a normal `useEffect`.** A `useFocusEffect` callback whose only link to `reload` was its dependency list did not run again, because the React Compiler ignores a dependency that the body does not use (found in a browser test). Focus events just bump the counter.
 8. **A shared `likePattern` helper** (in `src/data/validation.ts`) now serves victim and incident search.
+
+## Phase 08 (sync)
+1. **QR is for connecting, not for data.** It carries session id, sender id, local address and port, a one-time secret and an expiry. Records travel over the connection.
+2. **Migration 3 adds only new tables** (device id, baseline, conflicts, history). Developer approved. Existing tables untouched.
+3. **New packages, approved by the developer:** `@noble/ciphers` (XChaCha20-Poly1305; same author as `@noble/hashes` already used), `expo-camera` (~57.0.6, QR scanning, plugin in `app.json`), `qrcode-generator` (^2.0.4, pure JavaScript QR drawing).
+4. **Encryption is application level**, key derived (HKDF) from the one-time secret that only travels in the QR code. TLS was not chosen because a self-signed certificate cannot be made on the phone with the current packages. No end-to-end claim.
+5. **Rescuers travel with the records** (id, name, role, times) so authorship and foreign keys stay intact on the receiving phone. The device profile, PIN and SecureStore never travel.
+6. **Decisions use content hashes and a per-peer baseline, never clocks.** Conflicts keep the local record and store the incoming one. Nothing is deleted; there are no tombstones.
+7. **Transport behind interfaces** (`FrameListener`, `FrameConnector`). Expo Go cannot host a server socket, so the real transport needs a development build and a native TCP module; developer chose engine first, transport later. `getPhoneTransport()` returns `null` until then.
+8. **Approve and start are one button** on the sender ("Approve and send").

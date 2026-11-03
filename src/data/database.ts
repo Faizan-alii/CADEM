@@ -114,3 +114,24 @@ export async function getDatabaseStatus(): Promise<{ schemaVersion: number; fore
     return { schemaVersion: version?.user_version ?? 0, foreignKeysEnabled: keys?.foreign_keys === 1 };
   });
 }
+
+// ---- Safety copy before a synchronization ----
+
+export const BACKUP_DATABASE_NAME = "cadem-before-sync.db";
+
+// Copies the whole live database into a second SQLite file (replacing the previous safety copy) with
+// SQLite's own backup function. Called before a sync import changes anything. If it fails, the sync is not started.
+export async function createDatabaseBackup(): Promise<void> {
+  try {
+    await withDatabase(async (db) => {
+      const target = await SQLite.openDatabaseAsync(BACKUP_DATABASE_NAME);
+      try {
+        await SQLite.backupDatabaseAsync({ sourceDatabase: db, destDatabase: target });
+      } finally {
+        await target.closeAsync();
+      }
+    });
+  } catch (error) {
+    throw toDataError(error);
+  }
+}

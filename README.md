@@ -2,7 +2,7 @@
 
 **Context-Aware Disaster Emergency Mesh**: an offline-first Android app for emergency rescue teams.
 
-**Status: Phase 07.** Inventory works: you can add, search, view and edit emergency supplies, and low-stock items are marked. Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. Sync Center is still a placeholder screen. Everything is saved in the local SQLite database on the phone and needs no internet.
+**Status: Phase 08 in progress (the sync engine is built; phone-to-phone transport is not).** Phase 07 is complete: Inventory works: you can add, search, view and edit emergency supplies, and low-stock items are marked. Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. The Sync tab now has Send Data and Receive Data screens, but they cannot connect two phones yet (see `docs/SYNC.md`). Everything is saved in the local SQLite database on the phone and needs no internet.
 
 ## Stack
 
@@ -18,6 +18,12 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 3. In the VS Code terminal install the exact locked packages: `npm ci` (no new packages this phase, but it is the safe command)
 4. Start the server: `npx expo start -c`
 5. On your Android phone open **Expo Go** (same Wi-Fi as the PC) and scan the QR code.
+
+## Sync Center (Phase 08, not finished)
+
+One-way copy from phone A to phone B over the same Wi-Fi, started by a QR code. **What exists:** the sync engine, the encrypted protocol, the database tables (migration 3) and the Send Data / Receive Data / conflict list screens, all tested on the PC. **What is missing:** the connection between two phones. It needs a CADEM development build (Expo Go cannot host the connection), so Send Data and Receive Data currently say that and do nothing else. Details, rules and limits: `docs/SYNC.md`.
+
+After `git pull` / copying this version run `npm ci` (new packages: `@noble/ciphers`, `expo-camera`, `qrcode-generator`) and delete the old `src\app\sync.tsx` if it is still there. The database is upgraded to version 3 the first time the app starts; existing records are not touched.
 
 ## Inventory (Phase 07)
 
@@ -87,7 +93,7 @@ Open the **Victims** tab. What you can do:
 ## Check the database on the phone (Phase 04)
 
 1. Start the app and unlock it as usual. Your profile must still be there; you do not need to create it again. The database upgrades itself on the first start.
-2. On the Dashboard press "Open profile". The "Local database" row must say **Schema version 2, foreign keys on**.
+2. On the Dashboard press "Open profile". The "Local database" row must say **Schema version 3, foreign keys on**.
 3. If instead you see the "Storage problem" screen, send a screenshot. Nothing was deleted; the upgrade is all-or-nothing.
 
 ## Run the database tests (on your PC)
@@ -119,7 +125,8 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 
 ## Layout
 
-- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `victims/`, `incidents/` and `inventory/` have the list, create, details and edit screens (incidents also has the link-a-victim screen).
+- `src/app/`: screens and routes; `_layout.tsx` holds the lock gate and the app shell; `sync/` has the Sync Center screens; `victims/`, `incidents/` and `inventory/` have the list, create, details and edit screens (incidents also has the link-a-victim screen).
+- `src/sync/`: sync records and hashing, manifest and batches, decision rule and plan, importer, encryption, sessions, transport interfaces. `src/data/syncRepository.ts`: sync tables.
 - `src/victims/`, `src/incidents/`, `src/inventory/`: form rules (and time formatting) for the Victims and Incidents screens.
 - `src/auth/`: PIN and profile rules (`authService.ts`), React wrapper (`AuthProvider.tsx`), validation.
 - `src/security/`: PIN hashing and storage (SecureStore).
@@ -128,8 +135,8 @@ In the VS Code terminal: `npm run test:db`. It checks the tables, rules, saving 
 - `src/components/`, `src/screens/`, `src/constants/`: UI building blocks, setup and lock screens, design tokens and policy values.
 - `docs/`: database schema, security notes, design system, architecture decisions, setup, development log, phase checklist, project state.
 
-## Removed file
+## Removed files
 
-Phase 07 replaces the placeholder `src/app/inventory.tsx` with the `src/app/inventory/` folder. If you copy this project over an older one by hand, delete the old `inventory.tsx` yourself, otherwise it hides the new screens.
+Phase 08 replaces the placeholder `src/app/sync.tsx` with the `src/app/sync/` folder; delete the old file by hand if it is still there. Phase 07 replaces the placeholder `src/app/inventory.tsx` with the `src/app/inventory/` folder. If you copy this project over an older one by hand, delete the old `inventory.tsx` yourself, otherwise it hides the new screens.
 
-## Next: Phase 08 (not started).
+## Next: finish Phase 08 (transport), then Phase 09 (not started).

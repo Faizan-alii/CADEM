@@ -7,7 +7,7 @@ import { getDatabase, getDatabaseStatus, withDatabase } from "../src/data/databa
 import { DataError } from "../src/data/errors";
 import { createIncident } from "../src/data/incidentRepository";
 import { profileRepository } from "../src/data/profileRepository";
-import { MIGRATIONS } from "../src/data/schema";
+import { MIGRATIONS, SCHEMA_VERSION } from "../src/data/schema";
 
 // Migration 1 shipped in Phase 03. If this hash changes, a shipped migration was edited.
 const MIGRATION_1_SHA256 = "3b3c2b9d70720abb67284c7744667cd2264a6bff809f50ad1139a3bd76b0df05";
@@ -55,7 +55,7 @@ if (PHASE === "seed-bad") {
 if (PHASE === "migrate-profile") {
   test("migration 1 to 2 keeps the profile: same id, name, role and timestamps", async () => {
     assert.deepEqual(await profileRepository.get(), PROFILE);
-    assert.equal((await getDatabaseStatus()).schemaVersion, 2);
+    assert.equal((await getDatabaseStatus()).schemaVersion, SCHEMA_VERSION);
     assert.equal((await getDatabaseStatus()).foreignKeysEnabled, true);
     const rescuers = await withDatabase((db) => db.getAllAsync<{ id: string }>("SELECT id FROM users_rescuers"));
     assert.deepEqual(rescuers.map((r) => r.id), [PROFILE.id]);
@@ -77,7 +77,7 @@ if (PHASE === "migrate-profile") {
 if (PHASE === "migrate-again") {
   test("opening the migrated database again changes nothing", async () => {
     assert.deepEqual(await profileRepository.get(), PROFILE);
-    assert.equal((await getDatabaseStatus()).schemaVersion, 2);
+    assert.equal((await getDatabaseStatus()).schemaVersion, SCHEMA_VERSION);
     const names = await withDatabase((db) => db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master"));
     assert.equal(new Set(names.map((n) => n.name)).size, names.length);
     assert.equal((await withDatabase((db) => db.getAllAsync("SELECT id FROM users_rescuers"))).length, 1);
@@ -87,7 +87,7 @@ if (PHASE === "migrate-again") {
 if (PHASE === "migrate-empty") {
   test("migration with no profile copies nothing and the app still starts at setup", async () => {
     assert.equal(await profileRepository.get(), null);
-    assert.equal((await getDatabaseStatus()).schemaVersion, 2);
+    assert.equal((await getDatabaseStatus()).schemaVersion, SCHEMA_VERSION);
     assert.equal((await withDatabase((db) => db.getAllAsync("SELECT id FROM users_rescuers"))).length, 0);
   });
 }

@@ -53,8 +53,9 @@ export default function Dashboard() {
       />
       <ModuleCard
         title="Sync Center"
-        description="Exchange records with nearby devices and the cloud."
+        description="Copy records to another CADEM phone over the same Wi-Fi."
         href="/sync"
+        statusText="Needs a development build"
       />
     </Screen>
   );

@@ -34,7 +34,13 @@
         }
       ],
       "expo-sqlite",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CADEM uses the camera only to scan the sync QR code shown by another CADEM phone."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -34,6 +34,10 @@ The PIN itself is never stored, logged, put in a route or navigation parameter, 
 
 If the PIN is lost, or PIN data is damaged ("PIN data unavailable" screen), the only reset is to clear the app's storage: in Android Settings clear the storage of Expo Go (or of the CADEM app in a later build). This deletes the local profile and every local record. Do it only on a test device. There is deliberately no reset button inside the app, because later phases will hold operational data.
 
+## Sync (Phase 08)
+
+Sync messages are encrypted and authenticated with a key derived from a one-time secret shown only in the QR code (see `docs/SYNC.md`). The secret is single use, expires after 5 minutes, and is wiped when the session ends. The sender must approve the receiver. Received data is validated field by field, never executed, and applied only after the user confirms, in one transaction after a safety copy. The safety copy (`cadem-before-sync.db`) is an unencrypted copy of the database in the app's storage, like the database itself. Not verified: the transport, and the code has had no security audit. The channel is not described as end-to-end encrypted.
+
 ## Not verified yet
 
 The unlock time with 1,500 iterations on the phone (expected about 1.5 to 2.5 seconds, estimated from the developer's report), SQLite and SecureStore behavior on the phone, and keyboard behavior on Android were not tested in the assistant sandbox.

@@ -156,3 +156,25 @@ Still to do on the developer side (phone):
 - [ ] Upload the finished phase to GitHub
 
 Not applicable: lint (no ESLint config). Not built on purpose: delete, restocking, sync, QR.
+
+## Phase 08 — QR-assisted device-to-device sync (INCOMPLETE)
+
+Verified on the PC (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Migration 3 adds only new tables; existing migrations and records unchanged; version tests updated
+- [x] New records inserted; identical skipped; sender-only change updated; receiver-only change kept; both changed = conflict; never-synced difference = conflict
+- [x] Records only on the receiver are kept; absence from a snapshot never deletes
+- [x] Repeating a sync adds no duplicates; orphans and possible duplicate supplies are refused or flagged
+- [x] Manifest and batch integrity (SHA-256) detect damage; damaged batches are retried; invalid records are reported
+- [x] Failed safety copy or failed write changes nothing and is marked SYNC_FAILED; a stale SYNCING run becomes SYNC_FAILED
+- [x] Encryption refuses wrong key, replay, wrong direction and tampering; QR carries no records, expires, local addresses only
+- [x] Sessions over the in-memory wire: approval, stranger dropped, one-time secret, expiry, cancel from both sides, wrong sender, wrong database version
+- [x] `tsc`, `npm run test:db` and an Android bundle build pass
+
+NOT done:
+- [ ] **Phone-to-phone transport** (development build, native TCP module, Wi-Fi address). Without it there is no real sync
+- [ ] Two-phone test: transfer of several records, update, insert, repeat without duplicates
+- [ ] Camera permission and QR scan on a phone; Send, Receive and Sync Center screens on a phone; Android back button
+- [ ] Security review of the transport and channel
+- [ ] Run `npm ci`, delete the old `src\app\sync.tsx` if present, `npx expo start -c`; check the Profile screen shows "Schema version 3"
+
+Not built on purpose: bidirectional sync, mesh, Bluetooth, Wi-Fi Direct, cloud sync, conflict resolution screen, deletion sync, automatic victim merging.

@@ -65,7 +65,7 @@ At every start, after migrations: `PRAGMA quick_check` and `PRAGMA foreign_key_c
 
 ## How to verify
 
-- Phone: Dashboard, "Open profile": the "Local database" row should read "Schema version 2, foreign keys on". The app also starts and unlocks normally.
+- Phone: Dashboard, "Open profile": the "Local database" row should read "Schema version 3, foreign keys on". The app also starts and unlocks normally.
 - Computer: `npm run test:db` (Node 22.13 or newer; esbuild is a dev dependency installed by `npm ci`). It runs the schema, constraint, repository, transaction, restart, upgrade and rollback tests against a real SQLite engine with a stand-in for `expo-sqlite`. `npm run typecheck:tests` type-checks the tests.
 
 ## Known limits
@@ -101,3 +101,14 @@ New in `victimRepository`:
 New `rescuerRepository.getRescuer(id)`: used to show who reported an incident.
 
 Relationship rules: a victim may have no incident; linking never creates incidents; closing or unlinking never deletes victims; deleting an incident that still has victims is refused by the foreign key (`ON DELETE RESTRICT`). A victim can be linked to a closed incident (for record keeping).
+
+## Phase 08 additions (migration 3, new tables only)
+
+Version 2 to 3 adds four tables and two indexes. No existing table, column or row is changed.
+
+- `sync_device`: one row (`slot = 1`), this phone's own sync id (UUID), created on first use.
+- `sync_baseline`: `(peer_device_id, record_type, record_id)` primary key, `content_hash` (64 hex), `synced_at`. The version both phones agreed on at the last successful sync.
+- `sync_conflicts`: an incoming version that was not applied (`incoming_json`, `incoming_hash`, `local_hash`, `reason`, `status` OPEN or RESOLVED). Unique per peer, record and incoming hash, so a repeat sync does not store it twice.
+- `sync_history`: one row per run on the receiving phone, `status` SYNCING, SYNCED or SYNC_FAILED, `error_code`, counts (inserted, updated, unchanged, kept_local, conflict, failed). A run found SYNCING at the next start is set to SYNC_FAILED (`interrupted`).
+
+`record_type` is RESCUER, INCIDENT, VICTIM or SUPPLY. These tables have no foreign keys to the record tables on purpose: a baseline or conflict must survive whatever happens to a record. Records are written by `src/data/syncRepository.ts` in one transaction with a `foreign_key_check` before the commit; before it the importer makes a copy of the database with SQLite's backup function (`cadem-before-sync.db`, replaced at each sync).

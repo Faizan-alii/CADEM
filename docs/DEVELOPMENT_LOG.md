@@ -174,3 +174,18 @@ Not verified: the screens on a phone or in a browser (layout, Android keyboard, 
 The developer reported that the phone checks for Phase 04 (profile kept, schema version shown), Phase 06 (incidents) and Phase 07 (inventory) all passed. The individual items were not reported one by one. The small Phase 06 follow-up (incident choice on Add victim) was not named explicitly, so its checklist items stay open. `npm run test:db` was run on the Windows dev PC and passes.
 
 Repository check before the push: `.gitignore` covers `node_modules/`, `.expo/`, `expo-env.d.ts`, `.tests-build/`, `.env*` (except `.env.example`), keys and certificates (`*.jks`, `*.key`, `*.pem`, `*.p12`, `*.p8`), `/android`, `/ios`. No ignored or secret-looking file is tracked, and a search found no hard-coded password, token or API key. Remote `origin` is `https://github.com/Faizan-alii/CADEM.git`. Known: `LICENSE` is Expo's template license, not a CADEM license.
+
+## Phase 08 — QR-assisted device-to-device sync (INCOMPLETE: engine done, transport missing)
+
+A first attempt (single-record QR transfer) was discarded at the developer's request and kept in git stash `phase08-first-attempt`; this is the rebuild from the new prompt.
+
+Inspection: no networking module, no server socket, no sync columns, no Android SDK on the PC, Java 25. Expo Go cannot host a local server, so the transport needs a development build. Developer decisions: engine first and transport later; migration 3 (new tables only) and `@noble/ciphers` approved; `expo-camera` and `qrcode-generator` approved again for the screens.
+
+Files created: `src/sync/` (`records`, `transfer`, `plan`, `importer`, `secureChannel`, `session`, `transport`, `qr`), `src/data/syncRepository.ts`, `src/app/sync/` (`_layout`, `index`, `send`, `receive`), `tests/sync.test.ts`, `docs/SYNC.md`.
+Files modified: `src/data/schema.ts` (migration 3), `src/data/database.ts` (`createDatabaseBackup`), `src/app/index.tsx` (Sync card text), `app.json` (expo-camera plugin), `package.json`, `package-lock.json`, `tests/run.mjs`, `tests/database.test.ts` and `tests/migration.test.ts` (schema version assertions now 3), docs. Removed: `src/app/sync.tsx` (placeholder).
+
+Tests actually run (PC): `npx tsc --noEmit`, `npm run typecheck:tests`, `npm run test:db` all pass, with 25 new sync steps (see `docs/SYNC.md`). An Android bundle (`expo export --platform android`) builds. Mutation check on the sync code: 10 deliberate breaks, 8 caught at first; the two that survived (strangers not dropped at once, transfer from a different sender accepted) got a new test and are now caught; the harmless control change survived as intended.
+
+Bugs found by the tests and fixed: a race where closing the connection during cancel made the sender report failed instead of cancelled; strangers held the single connection slot until a timeout.
+
+NOT done: the transport between phones, any test with two phones, any test of the camera or of the new screens on a phone, a security review. Lint not run. Phase 08 is therefore NOT complete.

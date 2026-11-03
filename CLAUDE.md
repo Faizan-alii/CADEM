@@ -2,7 +2,7 @@
 
 Offline-first Android emergency-rescue app. Built phase by phase by a CS student (Faizan, Pakistan, beginner in mobile dev, writes Roman Urdu; Roman Urdu replies welcome, code and docs stay English).
 
-**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 NOT started — wait for the user's Phase 08 prompt (likely Sync / QR transfer, not confirmed). The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
+**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, but the phone-to-phone transport (needs a development build) and all two-phone testing are NOT done. Do not call it complete. Phase 09 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
 
 ---
 
@@ -10,7 +10,7 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 
 **Goal:** rescue teams record victims, triage, incidents and supplies with no internet; later exchange records by QR and local network, then sync to a NestJS + PostgreSQL backend.
 
-**Stack:** Expo SDK 57 (`expo ~57.0.27`), React Native 0.86.3, React 19.2.3, expo-router ~57.0.25 (file-based, `src/app`), TypeScript ~6.0.3, npm, expo-sqlite ~57.0.4, expo-secure-store ~57.0.4, expo-crypto ~57.0.3, @noble/hashes ^2.4.0, esbuild ^0.28.2 (dev, test runner only). Other installed Expo packages: @expo/ui, expo-constants, expo-device, expo-font, expo-glass-effect, expo-image, expo-linking, expo-splash-screen, expo-status-bar, expo-symbols, expo-system-ui, expo-web-browser, react-native-gesture-handler, react-native-reanimated, react-native-safe-area-context, react-native-screens, react-native-web, react-native-worklets. `reactCompiler` and `typedRoutes` are ON in app.json (scheme `cadem`, plugins expo-sqlite, expo-secure-store). Alias `@/*` = `./src/*`. No environment variables, no backend yet.
+**Stack:** Expo SDK 57 (`expo ~57.0.27`), React Native 0.86.3, React 19.2.3, expo-router ~57.0.25 (file-based, `src/app`), TypeScript ~6.0.3, npm, expo-sqlite ~57.0.4, expo-secure-store ~57.0.4, expo-crypto ~57.0.3, expo-camera ~57.0.6, qrcode-generator ^2.0.4, @noble/hashes ^2.4.0, @noble/ciphers ^2.4.0, esbuild ^0.28.2 (dev, test runner only). Other installed Expo packages: @expo/ui, expo-constants, expo-device, expo-font, expo-glass-effect, expo-image, expo-linking, expo-splash-screen, expo-status-bar, expo-symbols, expo-system-ui, expo-web-browser, react-native-gesture-handler, react-native-reanimated, react-native-safe-area-context, react-native-screens, react-native-web, react-native-worklets. `reactCompiler` and `typedRoutes` are ON in app.json (scheme `cadem`, plugins expo-sqlite, expo-secure-store, expo-camera). Alias `@/*` = `./src/*`. No environment variables, no backend yet.
 
 **Environment:** Windows, VS Code, `E:\Projects\CADEM`, Node 22.x, npm 10.x, Android 11 phone with Expo Go (SDK 57). Android only — never open the web target (web bundling errors about `expo-sqlite/web/worker.ts` are irrelevant).
 
@@ -25,7 +25,8 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 | 06 Incidents                            | Complete, phone checks reported OK                                  |
 | 06 follow-up: incident choice on Add victim | PC-tested; phone result not explicitly reported                 |
 | 07 Inventory                            | Complete, phone checks reported OK                                  |
-| 08+                                     | Not started                                                         |
+| 08 QR-assisted sync                     | INCOMPLETE: engine done and PC-tested, transport missing            |
+| 09+                                     | Not started                                                         |
 
 **Implemented:**
 
@@ -37,7 +38,9 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 
 - Inventory: list (alphabetical, search by name, LOW STOCK / STOCK OK badge, count of low items), add, details, edit. Whole-number quantities. Low stock = `quantity <= minStock` (`isLowStock` in `models.ts`, used everywhere). Duplicate name+unit (case-insensitive) refused via the existing unique index; no merge. No delete. No `created_at` column exists, so no creation time is shown.
 
-**Not built:** sync UI (placeholder), delete/archive, QR, networking, backend, ON_HOLD status.
+- Sync (Phase 08, `docs/SYNC.md`): one-way A to B. Records travel (rescuers, incidents, victims, supplies; parents first) in SHA-256-checked batches of 50 over an encrypted channel (HKDF + XChaCha20-Poly1305, key from a one-time secret that only travels in the QR code). B previews, then after confirmation makes a safety copy (`cadem-before-sync.db`) and writes in one transaction. Rule per record with a per-peer baseline hash (no clocks): insert / skip / update / keep local / conflict (local kept, incoming stored in `sync_conflicts`). Nothing is ever deleted. Screens: `src/app/sync/` (index with conflict list, send, receive). `getPhoneTransport()` returns null until a development build with a native TCP module exists, so the screens only say so.
+
+**Not built:** the phone-to-phone transport, conflict resolution UI, deletion sync, bidirectional sync, mesh, cloud, backend, ON_HOLD status.
 
 ### Key decisions (do not reverse silently)
 
@@ -61,20 +64,22 @@ CADEM/
 ├─ assets/            Expo template icons/images
 ├─ src/
 │  ├─ app/            _layout.tsx (AuthProvider + AccessGate + AppShell), index.tsx (Dashboard),
-│  │                  profile.tsx, sync.tsx (placeholder via ModulePlaceholder)
+│  │                  profile.tsx
 │  │  ├─ victims/     _layout (Stack), index, new, [id]/index, [id]/edit
 │  │  ├─ incidents/   _layout (Stack), index, new, [id]/index, [id]/edit, [id]/link
-│  │  └─ inventory/   _layout (Stack), index, new, [id]/index, [id]/edit
+│  │  ├─ inventory/   _layout (Stack), index, new, [id]/index, [id]/edit
+│  │  └─ sync/        _layout (Stack), index (Sync Center + conflicts), send, receive
 │  ├─ auth/           authService.ts (all PIN/profile/lock rules, injected deps, busy guard),
 │  │                  AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 │  ├─ security/       pinHash.ts (PBKDF2), pinStore.ts (SecureStore, shape validation)
 │  ├─ data/           database.ts (getDatabase, migrate, runIntegrityChecks, withDatabase,
-│  │                  withTransaction, getDatabaseStatus), schema.ts (MIGRATIONS, SCHEMA_VERSION=2,
+│  │                  withTransaction, getDatabaseStatus), schema.ts (MIGRATIONS, SCHEMA_VERSION=3,
 │  │                  DATABASE_NAME=cadem.db), models.ts (enums, labels, limits), errors.ts,
 │  │                  ids.ts, validation.ts (likePattern), types.ts,
 │  │                  victimRepository, incidentRepository, profileRepository,
 │  │                  rescuerRepository, inventoryRepository
 │  ├─ victims/        victimForm.ts, format.ts      incidents/  incidentForm.ts      inventory/  supplyForm.ts
+│  ├─ sync/           records, transfer, plan, importer, secureChannel, session, transport, qr  (data/syncRepository.ts)
 │  ├─ components/     Screen, ScreenHeading, SectionHeading, StatusIndicator, EmptyState, ModuleCard,
 │  │                  ModulePlaceholder, NavItem, Button, TextField, PinField, ChoiceGroup, FieldError,
 │  │                  profile/{ProfileForm,ChangePinForm}, victims/{TriageBadge,VictimCard,VictimForm},
@@ -90,9 +95,9 @@ CADEM/
 
 **Flow:** `_layout.tsx` AccessGate renders loading / storage error / recovery / setup / lock / app shell. Protected screens are never mounted while locked. Screens call repositories, never raw SQL. Repositories use `withDatabase` / `withTransaction`, a serialized queue (needed because `withExclusiveTransactionAsync` opens a connection with foreign keys OFF).
 
-**Database:** `cadem.db`, version in `PRAGMA user_version` (currently 2). `PRAGMA foreign_keys = ON` plus `quick_check` and `foreign_key_check` at start. MIGRATIONS is an ordered array of `{description, sql}`, each run in a transaction.
+**Database:** `cadem.db`, version in `PRAGMA user_version` (currently 3). `PRAGMA foreign_keys = ON` plus `quick_check` and `foreign_key_check` at start. MIGRATIONS is an ordered array of `{description, sql}`, each run in a transaction.
 
-**Tables:** `users_rescuers`, `device_profile` (1 row, device owner), `emergency_incidents`, `victims_casualties`, `inventory_supplies` (integer quantity ≥ 0, unique name+unit nocase), legacy `local_profile` (kept, unused).
+**Tables:** `users_rescuers`, `device_profile` (1 row, device owner), `emergency_incidents`, `victims_casualties`, `inventory_supplies` (integer quantity ≥ 0, unique name+unit nocase), sync tables from migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`, no FKs to record tables), legacy `local_profile` (kept, unused).
 
 **Repository API:**
 
@@ -100,7 +105,7 @@ CADEM/
 - `victimRepository`: `createVictim`, `getVictim`, `listVictims({search,triagePriority,incidentId,unlinked,orderBy:"newest"|"priority",limit})`, `updateVictim`, `countVictimsByPriority`, `setVictimIncident(victimId, incidentId|null)`, `deleteVictim` (tests only). `createVictim` verifies a given `incidentId` exists (in the same transaction) and throws `not-found` otherwise.
 - `rescuerRepository.getRescuer`; `inventoryRepository`: `createSupply`, `getSupply`, `listSupplies({search,limit})`, `updateSupply`, `deleteSupply` (tests only). Limits in `SUPPLY_LIMITS` (name 80, unit 20, quantity max 1,000,000).
 
-**Testing approach:** Node built-in test runner; `node:sqlite` fake for expo-sqlite; fakes for expo-crypto and expo-secure-store; esbuild JS API (no shell/npx, Windows-safe). Steps: database, auth, victims, incidents, inventory, restart in 2 processes, migration scenarios.
+**Testing approach:** Node built-in test runner; `node:sqlite` fake for expo-sqlite; fakes for expo-crypto and expo-secure-store; esbuild JS API (no shell/npx, Windows-safe). Steps: database, auth, victims, incidents, inventory, sync, restart in 2 processes, migration scenarios.
 
 ---
 
@@ -108,12 +113,14 @@ CADEM/
 
 **Verified on the PC (Phase 07 session, Windows):** `npx tsc --noEmit`, `npm run typecheck:tests` and `npm run test:db` all pass (database 12, auth 13, victims 8, incidents 9 incl. the follow-up test, inventory 9, restart and migration steps). Inventory and the victim-incident selector have NO browser E2E test, only Node tests.
 
-**Phone-verified (user-reported, not item by item):** Phases 01–07. The Phase 06 follow-up (incident selector on Add victim) was not named explicitly; its items in `docs/PHASE_CHECKLIST.md` stay open. Repo check done: `.gitignore` is sound, no secrets or ignored files tracked, remote `origin` = github.com/Faizan-alii/CADEM, branch `main`. Phase 07 and the follow-up are uncommitted until the user commits/pushes.
+**Phase 08 verification (PC, Windows):** `tsc` app and tests, `npm run test:db` (25 new sync steps) and an Android bundle build pass; mutation check: 10 breaks, all real ones caught after two extra tests. NOT tested: any transport, two phones, camera, the new screens on a phone. A first single-record-QR attempt was discarded and is in git stash `phase08-first-attempt` (do not use it unless asked).
+
+**Phone-verified (user-reported, not item by item):** Phases 01–07. The Phase 06 follow-up (incident selector on Add victim) was not named explicitly; its items in `docs/PHASE_CHECKLIST.md` stay open. Repo check done: `.gitignore` is sound, no secrets or ignored files tracked, remote `origin` = github.com/Faizan-alii/CADEM, branch `main`. Phase 07 (with the follow-up) is committed (`118e907 Emergency inventory`) and pushed by the user; `main` equals `origin/main`.
 
 **Unverified / open:**
 
-1. Phase 06 follow-up phone check (Add victim > Incident selector, Clear, "No incidents available") not explicitly reported.
-2. Git: Phase 06 follow-up and Phase 07 are not committed yet; GitHub upload of finished phases is done by the user.
+1. Phase 08 transport: needs a development build (EAS cloud build is realistic: no Android SDK on the PC, Java 25) with a native TCP module (candidate `react-native-tcp-socket`, SDK 57 / RN 0.86 compatibility UNVERIFIED) and `expo-network`; ask before adding them. Then a two-phone test and a security review.
+2. Phase 06 follow-up phone check (Add victim > Incident selector, Clear, "No incidents available") not explicitly reported.
 3. SDK 58 upgrade deferred. `npm ERESOLVE` (expo-router 58 wants expo-symbols ^58.0.4) is unresolved. Not needed while Expo Go supports 57. Recommend disabling Expo Go auto-update.
 4. Lint not run (no ESLint config).
 
@@ -155,9 +162,9 @@ npx expo start -c
 
 **Next work:**
 
-1. Wait for the user's Phase 08 prompt. Do not start it early.
-2. Ask the user for the phone result of the Phase 06 follow-up (incident selector on Add victim); tick `docs/PHASE_CHECKLIST.md` only after he reports it.
-3. Later phases: QR transfer, local-network sync, NestJS + PostgreSQL.
+1. Finish Phase 08 (transport) only when the user says how (development build). Do not start Phase 09.
+2. After the transport exists, ask for the two-phone result. Also ask for the phone result of the Phase 06 follow-up (incident selector on Add victim); tick `docs/PHASE_CHECKLIST.md` only after he reports it.
+3. Later phases: NestJS + PostgreSQL.
 
 **Rules (the user's standing instructions):**
 

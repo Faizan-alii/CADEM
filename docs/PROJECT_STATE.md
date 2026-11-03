@@ -2,7 +2,7 @@
 
 Short continuity summary. It does not replace reading the real source files. Before a phase, open the files that will change, plus `package.json` and `app.json`.
 
-Last updated: end of Phase 07. Phase 08 not started.
+Last updated: Phase 08 in progress (engine done, transport missing). Phase 09 not started.
 
 ## Status
 
@@ -16,7 +16,8 @@ Last updated: end of Phase 07. Phase 08 not started.
 | 05 Victim management and rapid triage | Complete (developer reported all phone tests passed and approved it) |
 | 06 Incident management | Complete (phone checks reported OK) |
 | 07 Emergency inventory | Complete (phone checks reported OK) |
-| 08 | Not started |
+| 08 QR-assisted device-to-device sync | INCOMPLETE: engine, protocol, encryption, migration 3 and screens built and PC-tested; the phone-to-phone transport (needs a development build) and all two-phone testing are NOT done |
+| 09 | Not started |
 
 ## Stack and environment
 
@@ -37,12 +38,12 @@ Last updated: end of Phase 07. Phase 08 not started.
 ```
 src/app/         _layout.tsx (gate + shell), index.tsx (Dashboard), profile.tsx (hidden tab),
                  victims/ and incidents/ (each: _layout stack, index list, new, [id]/index details, [id]/edit;
-                 incidents also [id]/link), inventory/ (same four screens), sync (placeholder)
+                 incidents also [id]/link), inventory/ (same four screens), sync/ (index, send, receive)
 src/auth/        authService.ts, AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 src/security/    pinHash.ts, pinStore.ts
 src/data/        database.ts, schema.ts (MIGRATIONS), models.ts, errors.ts, ids.ts, validation.ts (incl. likePattern),
                  profileRepository, incidentRepository, victimRepository, inventoryRepository, rescuerRepository, types.ts
-src/victims/     victimForm.ts, format.ts      src/incidents/  incidentForm.ts      src/inventory/  supplyForm.ts
+src/victims/     victimForm.ts, format.ts      src/incidents/  incidentForm.ts      src/inventory/  supplyForm.ts      src/sync/  records, transfer, plan, importer, secureChannel, session, transport, qr
 src/components/  Screen, ScreenHeading, SectionHeading, StatusIndicator, EmptyState, ModuleCard, ModulePlaceholder,
                  NavItem, Button, TextField, PinField, ChoiceGroup, FieldError, profile/*,
                  victims/{TriageBadge,VictimCard,VictimForm}, incidents/{IncidentStatusBadge,IncidentCard,IncidentForm,LinkedVictimRow}
@@ -59,7 +60,8 @@ docs/            DATABASE_SCHEMA, SECURITY_NOTES, DESIGN_SYSTEM, ARCHITECTURE_DE
 - Phase 06: Incidents module. List (open and in-progress first, closed last) with search on title and description, status filter buttons with real counts, and a linked-victim count on each card; create (title required, description optional, starts OPEN, reporter = unlocked profile); details (description, reporter, created, updated, closed time, linked victims); edit (title and description only); explicit status change (Open, In progress, Closed; closing sets `closed_at`, reopening clears it); link and unlink victims with confirmation (the picker offers only unassigned victims). No delete.
 - Phase 06 follow-up: the Add victim form has an optional Incident selector (existing incidents, status shown, Clear button, "No incidents available" message). It saves the existing `incident_id`; `createVictim` rejects an incident that does not exist. Edit victim is unchanged. Tested on the PC; the phone report for this small feature was not explicit, so its checklist items stay open.
 - Phase 07: Inventory module. List (alphabetical, search by name, LOW STOCK / STOCK OK label, empty, no-match, loading and error states), add, details (quantity, unit, minimum, last updated, updated by), edit. Whole-number quantities. Low stock = quantity <= minimum stock (`isLowStock` in `models.ts`, used by list and details). Duplicate name + unit (case-insensitive) is refused by the existing unique index, with a message; nothing is merged. No delete. No schema change (the table has `updated_at` but no `created_at`, so no creation time is shown). Dashboard Inventory card says "Ready to use".
-- Not built: sync screen; delete or archive for victims and incidents; ON_HOLD status.
+- Phase 08 (incomplete): one-way sync engine (hash baseline, add/update/keep/conflict, nothing deleted, safety copy, one transaction), versioned protocol, XChaCha20-Poly1305 channel, sessions, Send Data / Receive Data / conflict list screens, migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`). See `docs/SYNC.md`. The real transport is missing: the screens say a development build is needed. New dependencies: `@noble/ciphers`, `expo-camera`, `qrcode-generator`.
+- Not built: the sync transport between phones; delete or archive for victims and incidents; ON_HOLD status.
 
 ## Data layer (`src/data/`)
 
@@ -88,7 +90,7 @@ docs/            DATABASE_SCHEMA, SECURITY_NOTES, DESIGN_SYSTEM, ARCHITECTURE_DE
 
 ## Next phase scope
 
-Phase 08: not yet specified. Do not start before its prompt.
+Finish Phase 08: add a development build with a native TCP module and `expo-network` behind `getPhoneTransport()`, then test on two phones. Phase 09 is not specified; do not start it.
 
 ## Working rules
 

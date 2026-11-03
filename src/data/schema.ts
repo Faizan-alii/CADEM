@@ -82,6 +82,62 @@ CREATE INDEX idx_incidents_status ON emergency_incidents (status);
 CREATE INDEX idx_victims_incident ON victims_casualties (incident_id);
 CREATE INDEX idx_victims_triage_status ON victims_casualties (triage_priority, status);`,
   },
+  {
+    description: "Phase 08: device-to-device sync bookkeeping (new tables only)",
+    sql: `-- Migration 3 (Phase 08). Only NEW tables; victims, incidents, inventory and rescuers are untouched.
+-- This device's own identity for synchronization (one row, created on first use).
+CREATE TABLE sync_device (
+  slot INTEGER PRIMARY KEY CHECK (slot = 1),
+  device_id TEXT NOT NULL CHECK (length(device_id) > 0),
+  created_at TEXT NOT NULL CHECK (created_at GLOB '????-??-??T??:??:??.???Z')
+);
+
+-- The content hash of a record at the last successful synchronization with one peer device.
+-- It tells "the sender changed it" from "this device changed it" without trusting device clocks.
+CREATE TABLE sync_baseline (
+  peer_device_id TEXT NOT NULL CHECK (length(peer_device_id) > 0),
+  record_type TEXT NOT NULL CHECK (record_type IN ('RESCUER', 'INCIDENT', 'VICTIM', 'SUPPLY')),
+  record_id TEXT NOT NULL CHECK (length(record_id) > 0),
+  content_hash TEXT NOT NULL CHECK (length(content_hash) = 64),
+  synced_at TEXT NOT NULL CHECK (synced_at GLOB '????-??-??T??:??:??.???Z'),
+  PRIMARY KEY (peer_device_id, record_type, record_id)
+);
+
+-- An incoming version that was NOT applied because it clashes with the local record.
+-- The local record is kept; the incoming one waits here for a person to review.
+CREATE TABLE sync_conflicts (
+  id TEXT PRIMARY KEY CHECK (length(id) > 0),
+  peer_device_id TEXT NOT NULL CHECK (length(peer_device_id) > 0),
+  record_type TEXT NOT NULL CHECK (record_type IN ('RESCUER', 'INCIDENT', 'VICTIM', 'SUPPLY')),
+  record_id TEXT NOT NULL CHECK (length(record_id) > 0),
+  reason TEXT NOT NULL CHECK (length(reason) > 0),
+  incoming_json TEXT NOT NULL,
+  incoming_hash TEXT NOT NULL CHECK (length(incoming_hash) = 64),
+  local_hash TEXT,
+  detected_at TEXT NOT NULL CHECK (detected_at GLOB '????-??-??T??:??:??.???Z'),
+  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'RESOLVED')),
+  UNIQUE (peer_device_id, record_type, record_id, incoming_hash)
+);
+
+-- One row per synchronization run on the receiving device.
+CREATE TABLE sync_history (
+  id TEXT PRIMARY KEY CHECK (length(id) > 0),
+  peer_device_id TEXT NOT NULL CHECK (length(peer_device_id) > 0),
+  status TEXT NOT NULL CHECK (status IN ('SYNCING', 'SYNCED', 'SYNC_FAILED')),
+  error_code TEXT,
+  started_at TEXT NOT NULL CHECK (started_at GLOB '????-??-??T??:??:??.???Z'),
+  finished_at TEXT CHECK (finished_at IS NULL OR finished_at GLOB '????-??-??T??:??:??.???Z'),
+  inserted_count INTEGER NOT NULL DEFAULT 0 CHECK (inserted_count >= 0),
+  updated_count INTEGER NOT NULL DEFAULT 0 CHECK (updated_count >= 0),
+  unchanged_count INTEGER NOT NULL DEFAULT 0 CHECK (unchanged_count >= 0),
+  kept_local_count INTEGER NOT NULL DEFAULT 0 CHECK (kept_local_count >= 0),
+  conflict_count INTEGER NOT NULL DEFAULT 0 CHECK (conflict_count >= 0),
+  failed_count INTEGER NOT NULL DEFAULT 0 CHECK (failed_count >= 0)
+);
+
+CREATE INDEX idx_sync_conflicts_status ON sync_conflicts (status);
+CREATE INDEX idx_sync_history_started ON sync_history (started_at);`,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
