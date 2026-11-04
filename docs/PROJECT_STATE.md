@@ -99,3 +99,11 @@ Finish Phase 08: build the development build with EAS, install it on both phones
 - Going back in a stack: `router.dismissTo`, not `navigate`/`push`. Screens that refresh after their own actions: a `reload` counter in a normal `useEffect`; focus events only bump the counter (a `useFocusEffect` that only lists `reload` as a dependency does not re-run because of the React Compiler).
 - When a phase removes a file, say so in the report and the README.
 - Deliver the full project as a zip without `node_modules`, `.expo`, `.git`, with the lockfile. Update this file every phase.
+
+## Change after Phase 08: Missing triage and victim area
+
+Triage priority has a fifth value, MISSING (person not found): shown with the word and a light blue marker, filterable and counted like the others, ordered after DELAYED and before DECEASED, and never together with In care or Transferred. Victims have an optional Area (where found or last seen). Migration 4 rebuilt the victims table (schema version 4). Shown in the Add and Edit forms, the list card and the details; synced. See `docs/DATABASE_SCHEMA.md`. Phone check still to do.
+
+## Phase 09: Emergency Operations Dashboard (built, PC-tested)
+
+The Dashboard tab (`src/app/index.tsx`) is the Emergency Overview: victims by triage, incidents by status, inventory low and out of stock, recent activity, sync status, all from SQLite, refreshed on focus. New: `src/data/dashboardRepository.ts`, `src/dashboard/{summary,links}.ts`, `src/components/dashboard/DashboardParts.tsx`; the Victims and Incidents lists accept `priority` / `status` and `at` route parameters for the filter. No schema change, no new package. See `docs/DASHBOARD.md`. Phone check pending. Phase 08 is still INCOMPLETE (two-phone test).

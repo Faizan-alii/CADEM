@@ -79,7 +79,7 @@ test("the database is at version 3 and this device gets one stable sync id", asy
   const now = new Date().toISOString();
   await profileRepository.create({ id: B_RESCUER, displayName: "Receiver Medic", role: null, createdAt: now, updatedAt: now });
   assert.equal((await getDatabaseStatus()).schemaVersion, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(SCHEMA_VERSION, 4);
   const first = await getOrCreateDeviceId();
   assert.equal(await getOrCreateDeviceId(), first, "the device id never changes");
   assert.ok(first.length >= 8);
@@ -105,6 +105,21 @@ test("decision rule: every case, no clocks involved", () => {
   assert.equal(decideAction(a, b, base, b), "update", "the sender acknowledged this phone's version");
   assert.equal(decideAction(c, a, a, base), "update");
   assert.equal(decideAction(a, c, a, base), "keep-local");
+});
+
+test("area and MISSING: old victims keep their hash, a new area changes it, MISSING rules are enforced for incoming records", () => {
+  const legacy = victim("legacy-1"); // no area field at all, as before migration 4
+  const withNullArea = { ...legacy, area: null };
+  assert.equal(recordHash("VICTIM", legacy as never), recordHash("VICTIM", withNullArea as never), "an empty area does not change the hash");
+  assert.ok(!canonicalJson("VICTIM", withNullArea as never).includes("area"), "an empty area is left out of the hashed text");
+  assert.notEqual(recordHash("VICTIM", { ...legacy, area: "Camp 2" } as never), recordHash("VICTIM", legacy as never), "a real area changes the hash");
+  const ok = validateRecord("VICTIM", { ...legacy, triagePriority: "MISSING", area: "Camp 2" });
+  assert.ok(ok.ok && ok.data.area === "Camp 2" && ok.data.triagePriority === "MISSING");
+  assert.ok(validateRecord("VICTIM", { ...legacy, triagePriority: "MISSING", status: "CLOSED" }).ok);
+  assert.ok(!validateRecord("VICTIM", { ...legacy, triagePriority: "MISSING", status: "IN_CARE" }).ok);
+  assert.ok(!validateRecord("VICTIM", { ...legacy, triagePriority: "MISSING", status: "TRANSFERRED" }).ok);
+  assert.ok(!validateRecord("VICTIM", { ...legacy, area: "a".repeat(81) }).ok);
+  assert.ok(!validateRecord("VICTIM", { ...legacy, area: 5 }).ok);
 });
 
 test("record hashes ignore field order and extra fields; validation rejects bad data", () => {

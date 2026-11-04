@@ -31,6 +31,8 @@ export const triageColors = {
   IMMEDIATE: colors.red,
   URGENT: "#FF8A00",
   DELAYED: colors.yellow,
+  // Light blue: not a level of severity but "whereabouts unknown"; always shown with the word Missing.
+  MISSING: "#6EB3FF",
   DECEASED: "#B3B3B3",
 } as const;
 

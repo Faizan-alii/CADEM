@@ -27,6 +27,7 @@ type VictimRow = {
   incident_id: string | null;
   label: string | null;
   age_years: number | null;
+  area: string | null;
   triage_priority: string;
   status: string;
   notes: string | null;
@@ -36,10 +37,11 @@ type VictimRow = {
 };
 
 const COLUMNS =
-  "id, incident_id, label, age_years, triage_priority, status, notes, created_by, created_at, updated_at";
+  "id, incident_id, label, age_years, area, triage_priority, status, notes, created_by, created_at, updated_at";
 const LABEL_MAX = VICTIM_LIMITS.labelMax;
 const NOTES_MAX = VICTIM_LIMITS.notesMax;
 const AGE_MAX = VICTIM_LIMITS.ageMax;
+const AREA_MAX = VICTIM_LIMITS.areaMax;
 
 function toVictim(row: VictimRow): Victim {
   if (!isTriagePriority(row.triage_priority) || !isVictimStatus(row.status)) {
@@ -50,6 +52,7 @@ function toVictim(row: VictimRow): Victim {
     incidentId: row.incident_id,
     label: row.label,
     ageYears: row.age_years,
+    area: row.area,
     triagePriority: row.triage_priority,
     status: row.status,
     notes: row.notes,
@@ -60,9 +63,14 @@ function toVictim(row: VictimRow): Victim {
 }
 
 // DECEASED is a final classification, not a level of severity: such a record is never "in care".
+// MISSING means the person has not been found, so the record cannot be in care or transferred either; when the person is
+// found, the triage priority is changed to their real category.
 function checkTriageAndStatus(triage: TriagePriority, status: VictimStatus): void {
   if (triage === "DECEASED" && status === "IN_CARE") {
     throw new DataError("invalid-input", "A DECEASED record cannot be IN_CARE.");
+  }
+  if (triage === "MISSING" && (status === "IN_CARE" || status === "TRANSFERRED")) {
+    throw new DataError("invalid-input", "A MISSING record cannot be IN_CARE or TRANSFERRED.");
   }
 }
 
@@ -70,6 +78,7 @@ export type NewVictim = {
   incidentId?: string | null;
   label?: string | null;
   ageYears?: number | null;
+  area?: string | null;
   triagePriority: TriagePriority;
   status?: VictimStatus;
   notes?: string | null;
@@ -87,6 +96,7 @@ export async function createVictim(input: NewVictim): Promise<Victim> {
       incidentId: input.incidentId ?? null,
       label: optionalText(input.label, "Label", LABEL_MAX),
       ageYears: optionalWholeNumber(input.ageYears, "Age", 0, AGE_MAX),
+      area: optionalText(input.area, "Area", AREA_MAX),
       triagePriority: triage,
       status,
       notes: optionalText(input.notes, "Notes", NOTES_MAX),
@@ -105,11 +115,12 @@ export async function createVictim(input: NewVictim): Promise<Victim> {
         if (!incident) throw new DataError("not-found", "Incident not found.");
       }
       await db.runAsync(
-        `INSERT INTO victims_casualties (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO victims_casualties (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         victim.id,
         victim.incidentId,
         victim.label,
         victim.ageYears,
+        victim.area,
         victim.triagePriority,
         victim.status,
         victim.notes,
@@ -143,7 +154,7 @@ export type VictimListOptions = {
   // Partial, case-insensitive (ASCII) match on the display name or label. Spaces at both ends are ignored.
   search?: string;
   // "newest" (default): most recently created first.
-  // "priority": IMMEDIATE, URGENT, DELAYED, DECEASED, then most recently updated first.
+  // "priority": IMMEDIATE, URGENT, DELAYED, MISSING, DECEASED, then most recently updated first.
   orderBy?: "newest" | "priority";
   limit?: number; // default 100, maximum 500
 };
@@ -162,7 +173,7 @@ export async function listVictims(options: VictimListOptions = {}): Promise<Vict
     const orderBy = requireOneOf(options.orderBy ?? "newest", ["newest", "priority"] as const, "Order");
     const order =
       orderBy === "priority"
-        ? `CASE triage_priority WHEN 'IMMEDIATE' THEN 0 WHEN 'URGENT' THEN 1 WHEN 'DELAYED' THEN 2 ELSE 3 END, updated_at DESC, id`
+        ? `CASE triage_priority WHEN 'IMMEDIATE' THEN 0 WHEN 'URGENT' THEN 1 WHEN 'DELAYED' THEN 2 WHEN 'MISSING' THEN 3 ELSE 4 END, updated_at DESC, id`
         : "created_at DESC, id";
     const rows = await withDatabase((db) =>
       db.getAllAsync<VictimRow>(
@@ -196,7 +207,7 @@ export async function countVictimsByPriority(): Promise<VictimCounts> {
         "SELECT triage_priority, COUNT(*) AS n FROM victims_casualties GROUP BY triage_priority",
       ),
     );
-    const counts: VictimCounts = { total: 0, IMMEDIATE: 0, URGENT: 0, DELAYED: 0, DECEASED: 0 };
+    const counts: VictimCounts = { total: 0, IMMEDIATE: 0, URGENT: 0, DELAYED: 0, MISSING: 0, DECEASED: 0 };
     for (const row of rows) {
       if (!isTriagePriority(row.triage_priority)) {
         throw new DataError("invalid-data", "Victim row has an unknown triage priority.");
@@ -224,6 +235,7 @@ export async function updateVictim(id: string, changes: VictimChanges): Promise<
         label: changes.label === undefined ? current.label : optionalText(changes.label, "Label", LABEL_MAX),
         ageYears:
           changes.ageYears === undefined ? current.ageYears : optionalWholeNumber(changes.ageYears, "Age", 0, AGE_MAX),
+        area: changes.area === undefined ? current.area : optionalText(changes.area, "Area", AREA_MAX),
         triagePriority:
           changes.triagePriority === undefined
             ? current.triagePriority
@@ -236,11 +248,12 @@ export async function updateVictim(id: string, changes: VictimChanges): Promise<
 
       await db.runAsync(
         `UPDATE victims_casualties
-         SET incident_id = ?, label = ?, age_years = ?, triage_priority = ?, status = ?, notes = ?, updated_at = ?
+         SET incident_id = ?, label = ?, age_years = ?, area = ?, triage_priority = ?, status = ?, notes = ?, updated_at = ?
          WHERE id = ?`,
         next.incidentId,
         next.label,
         next.ageYears,
+        next.area,
         next.triagePriority,
         next.status,
         next.notes,

@@ -41,15 +41,24 @@ export const SYNC_TYPE_LABELS: Record<SyncRecordType, string> = {
 const FIELDS: { [T in SyncRecordType]: readonly (keyof SyncRecordDataMap[T])[] } = {
   RESCUER: ["id", "displayName", "role", "createdAt", "updatedAt"],
   INCIDENT: ["id", "title", "description", "status", "reportedBy", "createdAt", "updatedAt", "closedAt"],
-  VICTIM: ["id", "incidentId", "label", "ageYears", "triagePriority", "status", "notes", "createdBy", "createdAt", "updatedAt"],
+  VICTIM: ["id", "incidentId", "label", "ageYears", "triagePriority", "status", "notes", "createdBy", "createdAt", "updatedAt", "area"],
   SUPPLY: ["id", "name", "quantity", "unit", "minStock", "updatedBy", "updatedAt"],
 };
+
+// Fields added after the first release are left out of the text while they are empty, so every record that existed before
+// keeps exactly the same hash (and the sync baselines saved with it stay valid).
+const OMIT_WHEN_NULL: Partial<Record<SyncRecordType, readonly string[]>> = { VICTIM: ["area"] };
 
 // Same record content gives the same text on every device.
 export function canonicalJson<T extends SyncRecordType>(type: T, data: SyncRecordDataMap[T]): string {
   const source = data as Record<string, unknown>;
   const ordered: Record<string, unknown> = {};
-  for (const field of FIELDS[type] as readonly string[]) ordered[field] = source[field] ?? null;
+  const optional: readonly string[] = OMIT_WHEN_NULL[type] ?? [];
+  for (const field of FIELDS[type] as readonly string[]) {
+    const value = source[field] ?? null;
+    if (value === null && optional.includes(field)) continue;
+    ordered[field] = value;
+  }
   return JSON.stringify(ordered);
 }
 
@@ -145,10 +154,12 @@ function readRecord<T extends SyncRecordType>(type: T, raw: Source): SyncRecordD
       const triagePriority = choice(raw, "triagePriority", TRIAGE_PRIORITIES);
       const status = choice(raw, "status", VICTIM_STATUSES);
       if (triagePriority === "DECEASED" && status === "IN_CARE") throw new Invalid("a DECEASED record cannot be IN_CARE");
+      if (triagePriority === "MISSING" && (status === "IN_CARE" || status === "TRANSFERRED")) throw new Invalid("a MISSING record cannot be IN_CARE or TRANSFERRED");
       return {
         id: id(raw, "id"),
         incidentId: optionalId(raw, "incidentId"),
         label: optionalText(raw, "label", VICTIM_LIMITS.labelMax),
+        area: optionalText(raw, "area", VICTIM_LIMITS.areaMax),
         ageYears: raw.ageYears === undefined || raw.ageYears === null ? null : whole(raw, "ageYears", 0, VICTIM_LIMITS.ageMax),
         triagePriority,
         status,

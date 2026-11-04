@@ -78,6 +78,13 @@ export default function VictimDetails() {
       });
       return;
     }
+    if (newPriority === "MISSING" && (victim.status === "IN_CARE" || victim.status === "TRANSFERRED")) {
+      setFeedback({
+        text: "A MISSING record can only be Registered or Closed. Use Edit to change the record status first.",
+        ok: false,
+      });
+      return;
+    }
     setBusy(true);
     try {
       const updated = await updateVictim(victim.id, { triagePriority: newPriority });
@@ -124,6 +131,7 @@ export default function VictimDetails() {
       <View style={styles.card}>
         <Row label="Record status" value={VICTIM_STATUS_LABELS[victim.status]} />
         {victim.ageYears !== null ? <Row label="Age" value={String(victim.ageYears)} /> : null}
+        {victim.area ? <Row label="Area" value={victim.area} /> : null}
         {victim.notes ? <Row label="Notes" value={victim.notes} /> : null}
         {incidentTitle ? <Row label="Incident" value={incidentTitle} /> : null}
         <Row label="Created" value={formatTime(victim.createdAt)} />

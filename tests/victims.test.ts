@@ -17,8 +17,9 @@ import { type VictimFormValues, validateVictimForm } from "../src/victims/victim
 
 const PHASE = process.env.PHASE ?? "all";
 const RESCUER = "rescuer-victims";
+const code = (expected: string) => (e: unknown) => e instanceof DataError && e.code === expected;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const blank: VictimFormValues = { label: "Ali Khan", ageText: "", triagePriority: "URGENT", status: "REGISTERED", notes: "" };
+const blank: VictimFormValues = { label: "Ali Khan", ageText: "", area: "", triagePriority: "URGENT", status: "REGISTERED", notes: "" };
 const labels = (list: { label: string | null }[]) => list.map((v) => v.label);
 
 async function ensureRescuer() {
@@ -30,7 +31,7 @@ if (PHASE === "all") {
   test("form: required fields, trimming, age and notes limits", () => {
     const ok = validateVictimForm({ ...blank, label: "  Unknown   male  ", ageText: " 34 ", notes: "  note  " });
     assert.ok(ok.ok);
-    if (ok.ok) assert.deepEqual(ok.data, { label: "Unknown male", ageYears: 34, triagePriority: "URGENT", status: "REGISTERED", notes: "note" });
+    if (ok.ok) assert.deepEqual(ok.data, { label: "Unknown male", ageYears: 34, area: null, triagePriority: "URGENT", status: "REGISTERED", notes: "note" });
     const noAge = validateVictimForm(blank);
     assert.ok(noAge.ok && noAge.data.ageYears === null && noAge.data.notes === null);
     const zero = validateVictimForm({ ...blank, ageText: "0" });
@@ -56,6 +57,25 @@ if (PHASE === "all") {
     assert.ok(!several.ok && several.errors.label && several.errors.age && several.errors.triagePriority, "all problems reported together");
   });
 
+  test("form: area is optional, trimmed and limited; MISSING can only be Registered or Closed", () => {
+    const withArea = validateVictimForm({ ...blank, area: "  Block   C,  Camp 2 " });
+    assert.ok(withArea.ok && withArea.data.area === "Block C, Camp 2");
+    const noArea = validateVictimForm({ ...blank, area: "   " });
+    assert.ok(noArea.ok && noArea.data.area === null, "an empty area is saved as nothing, not as an empty string");
+    assert.ok(validateVictimForm({ ...blank, area: "a".repeat(80) }).ok);
+    const tooLong = validateVictimForm({ ...blank, area: "a".repeat(81) });
+    assert.ok(!tooLong.ok && tooLong.errors.area);
+
+    const missing = validateVictimForm({ ...blank, triagePriority: "MISSING", status: "REGISTERED" });
+    assert.ok(missing.ok && missing.data.triagePriority === "MISSING");
+    assert.ok(validateVictimForm({ ...blank, triagePriority: "MISSING", status: "CLOSED" }).ok);
+    for (const status of ["IN_CARE", "TRANSFERRED"] as const) {
+      const bad = validateVictimForm({ ...blank, triagePriority: "MISSING", status });
+      assert.ok(!bad.ok && bad.errors.status, `MISSING with ${status} is refused`);
+    }
+    assert.ok(validateVictimForm({ ...blank, triagePriority: "URGENT", status: "IN_CARE" }).ok, "other priorities are not affected");
+  });
+
   test("a priority is never chosen for the user (no default, no inference)", () => {
     const result = validateVictimForm({ ...blank, label: "Child, 4 years", ageText: "4", notes: "severe bleeding", triagePriority: null });
     assert.ok(!result.ok && result.errors.triagePriority);
@@ -64,7 +84,7 @@ if (PHASE === "all") {
   test("repository: empty database gives empty list and zero counts", async () => {
     await ensureRescuer();
     assert.deepEqual(await listVictims(), []);
-    assert.deepEqual(await countVictimsByPriority(), { total: 0, IMMEDIATE: 0, URGENT: 0, DELAYED: 0, DECEASED: 0 });
+    assert.deepEqual(await countVictimsByPriority(), { total: 0, IMMEDIATE: 0, URGENT: 0, DELAYED: 0, MISSING: 0, DECEASED: 0 });
   });
 
   test("repository: search, priority filter, combination, ordering and counts use real data", async () => {
@@ -113,9 +133,9 @@ if (PHASE === "all") {
     await assert.rejects(listVictims({ triagePriority: "CRITICAL" as never }), (e: unknown) => e instanceof DataError && e.code === "invalid-input");
 
     // counts come from the database and follow changes
-    assert.deepEqual(await countVictimsByPriority(), { total: 7, IMMEDIATE: 2, URGENT: 2, DELAYED: 2, DECEASED: 1 });
+    assert.deepEqual(await countVictimsByPriority(), { total: 7, IMMEDIATE: 2, URGENT: 2, DELAYED: 2, MISSING: 0, DECEASED: 1 });
     await updateVictim(khan.id, { triagePriority: "IMMEDIATE" });
-    assert.deepEqual(await countVictimsByPriority(), { total: 7, IMMEDIATE: 3, URGENT: 1, DELAYED: 2, DECEASED: 1 });
+    assert.deepEqual(await countVictimsByPriority(), { total: 7, IMMEDIATE: 3, URGENT: 1, DELAYED: 2, MISSING: 0, DECEASED: 1 });
     assert.equal(await deleteVictim(khan.id), true);
     assert.equal((await countVictimsByPriority()).total, 6);
   });
@@ -149,6 +169,47 @@ if (PHASE === "all") {
     const rows = await withDatabase((db) => db.getAllAsync<{ incident_id: string | null }>("SELECT incident_id FROM victims_casualties WHERE id = ?", loose.id));
     assert.equal(rows[0].incident_id, null);
   });
+
+  test("repository: area and MISSING are stored, searched, filtered, counted and ordered", async () => {
+    const m = await createVictim({ label: "Missing Child", ageYears: 6, area: "  Camp 2, tent row 4 ", triagePriority: "MISSING", createdBy: RESCUER });
+    assert.equal(m.area, "Camp 2, tent row 4");
+    assert.equal(m.triagePriority, "MISSING");
+    assert.equal(m.status, "REGISTERED");
+    assert.deepEqual(await getVictim(m.id), m);
+    const plain = await createVictim({ label: "No area", triagePriority: "DELAYED", createdBy: RESCUER });
+    assert.strictEqual(plain.area, null, "no area is stored as NULL");
+    const blankArea = await createVictim({ label: "Blank area", area: "   ", triagePriority: "DELAYED", createdBy: RESCUER });
+    await assert.rejects(createVictim({ label: "Long area", area: "a".repeat(81), triagePriority: "DELAYED", createdBy: RESCUER }), code("invalid-input"));
+
+    assert.deepEqual(labels(await listVictims({ triagePriority: "MISSING" })), ["Missing Child"]);
+    assert.equal((await countVictimsByPriority()).MISSING, 1);
+    const byPriority = await listVictims({ orderBy: "priority" });
+    const order = byPriority.map((v) => v.triagePriority);
+    assert.ok(order.indexOf("MISSING") > order.lastIndexOf("DELAYED"), "MISSING comes after DELAYED in the priority order");
+    const dead = await createVictim({ label: "Dead for order", triagePriority: "DECEASED", status: "CLOSED", createdBy: RESCUER });
+    const order2 = (await listVictims({ orderBy: "priority" })).map((v) => v.triagePriority);
+    assert.ok(order2.indexOf("MISSING") < order2.indexOf("DECEASED"), "MISSING comes before DECEASED");
+    await deleteVictim(dead.id);
+
+    // MISSING is never in care or transferred: refused when created, and when changed later
+    await assert.rejects(createVictim({ label: "X", triagePriority: "MISSING", status: "IN_CARE", createdBy: RESCUER }), code("invalid-input"));
+    await assert.rejects(updateVictim(m.id, { status: "TRANSFERRED" }), code("invalid-input"));
+    const found = await updateVictim(m.id, { triagePriority: "URGENT", status: "IN_CARE" });
+    assert.equal(found.triagePriority, "URGENT", "when the person is found the triage priority is changed to a real category");
+    assert.equal(found.area, "Camp 2, tent row 4", "the area is kept");
+
+    // area can be changed and cleared; other fields stay
+    const moved = await updateVictim(m.id, { area: "Hospital gate" });
+    assert.equal(moved.area, "Hospital gate");
+    assert.equal(moved.label, "Missing Child");
+    const cleared = await updateVictim(m.id, { area: null });
+    assert.strictEqual(cleared.area, null);
+    await assert.rejects(updateVictim(m.id, { area: "a".repeat(81) }), code("invalid-input"));
+    await deleteVictim(m.id);
+    await deleteVictim(plain.id);
+    assert.strictEqual(blankArea.area, null);
+    await deleteVictim(blankArea.id);
+  });
 }
 
 if (PHASE === "write") {
@@ -165,6 +226,6 @@ if (PHASE === "read") {
     assert.equal(all[0].ageYears, 30);
     assert.equal(all[0].notes, "kept");
     assert.deepEqual(labels(await listVictims({ search: "two" })), ["Survivor Two"]);
-    assert.deepEqual(await countVictimsByPriority(), { total: 2, IMMEDIATE: 1, URGENT: 0, DELAYED: 1, DECEASED: 0 });
+    assert.deepEqual(await countVictimsByPriority(), { total: 2, IMMEDIATE: 1, URGENT: 0, DELAYED: 1, MISSING: 0, DECEASED: 0 });
   });
 }

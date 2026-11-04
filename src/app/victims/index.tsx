@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
@@ -11,7 +11,7 @@ import { StatusIndicator } from "@/components/StatusIndicator";
 import { TextField } from "@/components/TextField";
 import { VictimCard } from "@/components/victims/VictimCard";
 import { colors, spacing, triageColors, typography } from "@/constants/theme";
-import { TRIAGE_LABELS, TRIAGE_PRIORITIES, type TriagePriority, type Victim, type VictimCounts } from "@/data/models";
+import { TRIAGE_LABELS, TRIAGE_PRIORITIES, isTriagePriority, type TriagePriority, type Victim, type VictimCounts } from "@/data/models";
 import { toDataError } from "@/data/errors";
 import { countVictimsByPriority, listVictims } from "@/data/victimRepository";
 
@@ -23,6 +23,14 @@ export default function VictimList() {
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
+  // The dashboard opens this list with ?priority=... (or none for all victims); `at` changes with every tap.
+  const params = useLocalSearchParams<{ priority?: string; at?: string }>();
+  const linkedPriority = Array.isArray(params.priority) ? params.priority[0] : params.priority;
+  const linkedAt = Array.isArray(params.at) ? params.at[0] : params.at;
+  useEffect(() => {
+    if (linkedAt === undefined) return;
+    setFilter(isTriagePriority(linkedPriority) ? linkedPriority : "ALL");
+  }, [linkedPriority, linkedAt]);
   const [victims, setVictims] = useState<Victim[] | null>(null);
   const [counts, setCounts] = useState<VictimCounts | null>(null);
   const [error, setError] = useState<string | null>(null);

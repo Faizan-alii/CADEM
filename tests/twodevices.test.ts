@@ -491,3 +491,28 @@ test("both phones end with the same content for everything that was synchronized
     assert.deepEqual(strip(onA), strip(onB), `${type} records are identical on both phones`);
   }
 });
+
+test("a victim marked MISSING with an area on one phone reaches the other phone, and being found later travels back", async () => {
+  const lost = await A.createVictim({ label: "Missing person", ageYears: 9, area: "Camp 2", triagePriority: "URGENT", incidentId: null, createdBy: MEDIC_A });
+  await runSync(a, b);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  // B's team cannot find the person any more: MISSING, and the last seen area is changed
+  await B.updateVictim(lost.id, { triagePriority: "MISSING", area: "Last seen near the bridge" });
+  const toA = await runSync(b, a);
+  assert.equal(toA.guest.plan.items.find((i) => i.id === lost.id)!.action, "update");
+  const onA = await A.getVictim(lost.id);
+  assert.equal(onA?.triagePriority, "MISSING", "A's team and database now know the person is missing");
+  assert.equal(onA?.area, "Last seen near the bridge");
+  assert.equal(onA?.label, "Missing person");
+  assert.equal(onA?.ageYears, 9);
+  assert.equal((await victimsOf(a)).filter((v) => v.label === "Missing person").length, 1);
+
+  // the person is found: A changes the triage back and the record can be in care again
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await A.updateVictim(lost.id, { triagePriority: "IMMEDIATE", status: "IN_CARE" });
+  const toB = await runSync(a, b);
+  assert.equal(toB.guest.plan.items.find((i) => i.id === lost.id)!.action, "update");
+  assert.equal((await B.getVictim(lost.id))?.triagePriority, "IMMEDIATE");
+  assert.equal((await B.getVictim(lost.id))?.status, "IN_CARE");
+  assert.equal((await B.getVictim(lost.id))?.area, "Last seen near the bridge", "the area stays");
+});

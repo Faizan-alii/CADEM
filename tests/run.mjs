@@ -78,6 +78,7 @@ const incidents = await bundle("incidents");
 const inventory = await bundle("inventory");
 const sync = await bundle("sync");
 const tcp = await bundle("tcp");
+const dashboard = await bundle("dashboard");
 const twoDevices = await bundle("twodevices");
 const deviceA = await bundleDevice("deviceA");
 const deviceB = await bundleDevice("deviceB");
@@ -110,6 +111,7 @@ node("inventory: restart read (process 2)", inventory, { PHASE: "read", TEST_DB_
 
 node("sync: engine, protocol, encryption, sessions", sync);
 node("tcp: transport adapter over real sockets", tcp);
+node("dashboard: overview numbers, recent activity, sync status, links", dashboard);
 node("two devices: two-way sync between two separate databases", twoDevices, { DEVICE_A: deviceA, DEVICE_B: deviceB });
 
 const restart = dbFile("restart");
@@ -126,6 +128,9 @@ const upgrade = dbFile("upgrade");
 node("migration: seed a Phase 03 database with a profile", migration, { PHASE: "seed-profile", TEST_DB_FILE: upgrade });
 node("migration: upgrade 1 to 2 keeps the profile", migration, { PHASE: "migrate-profile", TEST_DB_FILE: upgrade });
 node("migration: reopen after upgrade changes nothing", migration, { PHASE: "migrate-again", TEST_DB_FILE: upgrade });
+const v3 = dbFile("v3");
+node("migration: seed a version 3 database with victims", migration, { PHASE: "seed-v3", TEST_DB_FILE: v3 });
+node("migration: upgrade 3 to 4 keeps every victim and adds MISSING and area", migration, { PHASE: "migrate-v3", TEST_DB_FILE: v3 });
 const empty = dbFile("empty");
 node("migration: seed a Phase 03 database without a profile", migration, { PHASE: "seed-empty", TEST_DB_FILE: empty });
 node("migration: upgrade with no profile", migration, { PHASE: "migrate-empty", TEST_DB_FILE: empty });

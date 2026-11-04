@@ -48,6 +48,7 @@ export function VictimForm({ initial, offerIncident = false, submitLabel, onSubm
   const [values, setValues] = useState<VictimFormValues>({
     label: initial?.label ?? "",
     ageText: initial?.ageYears != null ? String(initial.ageYears) : "",
+    area: initial?.area ?? "",
     triagePriority: initial?.triagePriority ?? null,
     status: initial?.status ?? "REGISTERED",
     notes: initial?.notes ?? "",
@@ -106,6 +107,16 @@ export function VictimForm({ initial, offerIncident = false, submitLabel, onSubm
         autoCapitalize="sentences"
         autoComplete="off"
       />
+      <TextField
+        label="Area (optional)"
+        helper="Where the person was found, or last seen if missing. For example: Block C, Camp 2"
+        value={values.area}
+        onChangeText={(text) => change("area", text)}
+        error={errors.area}
+        maxLength={VICTIM_LIMITS.areaMax + 20}
+        autoCapitalize="sentences"
+        autoComplete="off"
+      />
       <ChoiceGroup
         label="Triage priority (required)"
         options={TRIAGE_OPTIONS}
@@ -114,6 +125,11 @@ export function VictimForm({ initial, offerIncident = false, submitLabel, onSubm
         error={errors.triagePriority}
         disabled={busy}
       />
+      {values.triagePriority === "MISSING" ? (
+        <Text style={{ ...typography.supporting, color: colors.textSecondary }}>
+          Missing means the person has not been found. The record can only be Registered or Closed. When the person is found, change the triage priority.
+        </Text>
+      ) : null}
       <ChoiceGroup
         label="Record status"
         options={STATUS_OPTIONS}

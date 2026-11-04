@@ -223,3 +223,25 @@ Files: new `src/sync/describe.ts`, `src/components/sync/SyncFlow.tsx`, `src/app/
 Tests actually run (PC): `tsc`, `typecheck:tests`, `npm run test:db` pass: sync 18, tcp 3, two devices 13 (each "phone" is its own bundled copy of the data layer with its own in-memory SQLite database; sessions over the in-memory wire and over real TCP on 127.0.0.1). The V-101 acceptance scenario passes: A shows Yellow after B's change, still one victim, incident link and other fields intact, no conflict; A's change reaches B; repeat sync touches nothing. Mutation check: 9 deliberate breaks, all caught, including "ignore the sender's base hint" (the original bug). Android bundle builds.
 
 NOT done: any test on two phones, camera and screens on phones for the new flow. Not built: automatic merging of two records of the same real person.
+
+## Missing triage and victim area
+
+Request: a MISSING triage option so the database and the team know a person is missing, and an Area field when a victim is created. Developer decisions: migration 4 approved; a MISSING record may only be Registered or Closed.
+
+Why a migration: the triage list is a CHECK rule on `victims_casualties`, which SQLite cannot alter in place. Migration 4 rebuilds the table in one transaction (columns, CHECK rules, copy, drop, rename, indexes); `area` is a new optional column. Schema version 4. No new package.
+
+Changes: `models.ts` (MISSING, label, `areaMax` 80, `Victim.area`), `theme.ts` (light blue), `schema.ts` (migration 4), `victimRepository.ts` (area, MISSING rule, order DELAYED then MISSING then DECEASED, counts), `victimForm.ts` and `VictimForm.tsx` (Area field, hint and rule for MISSING), `VictimCard.tsx` and the details screen (area, quick-update guard), sync (`records.ts`: area, MISSING rule, hash that ignores an empty area; `syncRepository.ts`; `describe.ts`).
+
+Tests actually run (PC): `tsc`, `typecheck:tests`, `npm run test:db` pass, including: form and repository rules for area and MISSING; the database CHECK for MISSING; a version 3 to 4 upgrade test (victims of every priority and an incident link kept, area NULL, indexes, foreign keys); old victims keep their sync hash; and a two-database test where a victim marked MISSING with an area on one phone reaches the other phone and being found later travels back. Mutation check: 7 deliberate breaks, all caught. Android bundle builds.
+
+Not verified: the forms, list, details and upgrade on a phone (the upgrade of the existing phone data to version 4 happens at the first start).
+
+## Phase 09 — Emergency Operations Dashboard
+
+Graphify was used first (graph query for the dashboard, the count functions, `isLowStock`, `sync_history` and `formatTime`), then only the relevant files were read. Findings: the Dashboard was only a profile card and module cards with a status line that still said "sync not built"; `countIncidentsByStatus` and `countVictimsByPriority` already existed; inventory has `min_stock`; there is no audit table and no created_at on supplies; no pending-sync tracking; triage is NOT NULL. No migration was needed.
+
+Built: aggregate queries (`countSupplyStock`, `listRecentRecords`, `getSyncSummary`) in `dashboardRepository.ts`; `summary.ts` (sections load independently; wording of recent entries and of the sync card); `links.ts`; dashboard parts and the new `index.tsx` (header, five cards, refresh on focus, Refresh now, existing module cards kept); `priority` / `status` + `at` route parameters on the Victims and Incidents lists so a tile opens a filtered list.
+
+Tests actually run (PC): `tsc` (app and tests), `npm run test:db` (dashboard 10 steps; two-device 14, sync 19, tcp 3 and the rest unchanged and passing), Android bundle build. Mutation check: 10 deliberate breaks, all caught.
+
+Not done: the screen on a phone (layout, tile touch, filters opened from the tiles, back button), and refreshing the Graphify graph (it does not yet contain the dashboard files).

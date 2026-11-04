@@ -48,7 +48,7 @@ All visual values live in one file: `src/constants/theme.ts`. Components never h
 
 ## Phase 05 additions
 
-- `triageColors` in `theme.ts`: IMMEDIATE red, URGENT orange `#FF8A00`, DELAYED yellow, DECEASED grey. A category is always shown with its name in text; the color is only a marker (dot, card bar, border). Marker colors are not used as text colors. Orange on black is about 8.9:1 and grey about 10:1; red is 5.77:1, the same documented exception as before (marker only).
+- `triageColors` in `theme.ts`: IMMEDIATE red, URGENT orange `#FF8A00`, DELAYED yellow, MISSING light blue `#6EB3FF` (not a severity level: the person has not been found), DECEASED grey. A category is always shown with its name in text; the color is only a marker (dot, card bar, border). Marker colors are not used as text colors. Orange on black is about 8.9:1 and grey about 10:1; red is 5.77:1, the same documented exception as before (marker only).
 - `ChoiceGroup`: row of exclusive choices (radio buttons). The selected one has a thick yellow border, a check mark and a bold label. 64 dp tall on forms, 48 dp for filters.
 - `TriageBadge`: marker plus the category in capital letters. `VictimCard`: list row with a colored bar, name, badge, status, age if known, updated time.
 - `FieldError` (shared error line), and `TextField` now supports multiline notes.

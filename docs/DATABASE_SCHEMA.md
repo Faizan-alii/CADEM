@@ -65,7 +65,7 @@ At every start, after migrations: `PRAGMA quick_check` and `PRAGMA foreign_key_c
 
 ## How to verify
 
-- Phone: Dashboard, "Open profile": the "Local database" row should read "Schema version 3, foreign keys on". The app also starts and unlocks normally.
+- Phone: Dashboard, "Open profile": the "Local database" row should read "Schema version 4, foreign keys on". The app also starts and unlocks normally.
 - Computer: `npm run test:db` (Node 22.13 or newer; esbuild is a dev dependency installed by `npm ci`). It runs the schema, constraint, repository, transaction, restart, upgrade and rollback tests against a real SQLite engine with a stand-in for `expo-sqlite`. `npm run typecheck:tests` type-checks the tests.
 
 ## Known limits
@@ -112,3 +112,12 @@ Version 2 to 3 adds four tables and two indexes. No existing table, column or ro
 - `sync_history`: one row per run on the receiving phone, `status` SYNCING, SYNCED or SYNC_FAILED, `error_code`, counts (inserted, updated, unchanged, kept_local, conflict, failed). A run found SYNCING at the next start is set to SYNC_FAILED (`interrupted`).
 
 `record_type` is RESCUER, INCIDENT, VICTIM or SUPPLY. These tables have no foreign keys to the record tables on purpose: a baseline or conflict must survive whatever happens to a record. Records are written by `src/data/syncRepository.ts` in one transaction with a `foreign_key_check` before the commit; before it the importer makes a copy of the database with SQLite's backup function (`cadem-before-sync.db`, replaced at each sync).
+
+## Migration 4: Missing triage and victim area
+
+SQLite cannot change a CHECK rule in place, so migration 4 rebuilds `victims_casualties` inside one transaction: a new table with the new rules is created, every record is copied, the old table is dropped, the new one is renamed, and the two indexes are recreated. No other table points at `victims_casualties`, so nothing else is touched.
+
+- `triage_priority` may now also be `MISSING` (the person has not been found).
+- New CHECK: a MISSING record is never `IN_CARE` or `TRANSFERRED` (the DECEASED / IN_CARE rule stays).
+- New nullable column `area` (optional text, 1 to 80 characters after trimming; where the person was found or last seen). Existing victims get NULL.
+- Checked by tests: a version 3 database with victims of every triage priority and an incident link is upgraded; every victim and link is unchanged, `area` is NULL, both indexes exist, no temporary table is left, the foreign key check is clean, and the new rules work.

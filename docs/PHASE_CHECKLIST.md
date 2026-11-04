@@ -197,3 +197,34 @@ Still to do on the phones (steps in `docs/SYNC.md`):
 - [ ] Two-phone test with the development build, including the V-101 scenario on real phones
 - [ ] The new Start sync / Join sync screens and the conflict review screen on a phone
 - [ ] Delete `src\app\sync\send.tsx` and `receive.tsx` if they are still there (the routes are now `host` and `join`)
+
+## Missing triage and victim area
+
+Verified on the PC (see `docs/DEVELOPMENT_LOG.md`):
+- [x] MISSING is a triage option (text + light blue); counts, filter, order; never In care or Transferred (form, repository, database, sync)
+- [x] Optional Area on victims (trimmed, max 80, empty stored as nothing), in forms, list, details, sync
+- [x] Migration 4 keeps every victim and incident link; tests on a version 3 database
+- [x] Old victims keep their sync hash; MISSING and area travel between two databases
+- [x] `tsc`, `npm run test:db`, Android bundle
+
+Still to do on the phone:
+- [ ] Open the app after the update: the Profile screen says "Schema version 4" and the existing victims, incidents and supplies are still there
+- [ ] Add a victim with triage Missing and an Area; try Missing with In care (must be refused); see it in the list (filter Missing, count) and the details; edit the area; change a Missing victim to Urgent
+- [ ] Update CADEM on BOTH phones before the next sync (version 3 and 4 phones refuse to sync)
+
+## Phase 09 — Emergency Operations Dashboard
+
+Verified on the PC (see `docs/DASHBOARD.md`):
+- [x] Victim, incident and inventory figures come from SQLite aggregates; triage categories, incident statuses and the low-stock rule are the existing ones; empty database; no double counting
+- [x] Recent activity sorted by saved timestamps, limited to 8, no victim names, invalid timestamps left out
+- [x] Sync card only claims a recorded successful run; failed, running, stale and conflicts handled; pending changes not tracked and not shown
+- [x] The overview follows local changes and a completed sync import; one unreadable section does not break the others
+- [x] Links lead to existing screens; list screens read the filter parameters; no network code and no polling
+- [x] `tsc`, `npm run test:db` (dashboard 10 steps), Android bundle; 10 of 10 mutations caught
+
+Still to do on the phone:
+- [ ] Open the Dashboard tab: sections look right, nothing is cut off, tiles are easy to press
+- [ ] Add a victim (Urgent) and a supply (quantity 0), go back to the Dashboard: Urgent and Out of stock went up
+- [ ] Tap Urgent: the Victims list opens filtered. Tap an incident status tile: the Incidents list opens filtered. Tap a recent entry: its details open. Use the Android back button
+- [ ] Airplane mode: the dashboard still loads
+- [ ] Sync card after a real two-phone sync (Phase 08 test) shows the last successful sync time

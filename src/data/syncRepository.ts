@@ -18,7 +18,7 @@ const SELECTS: Record<SyncRecordType, string> = {
   INCIDENT:
     "SELECT id, title, description, status, reported_by, created_at, updated_at, closed_at FROM emergency_incidents ORDER BY id",
   VICTIM:
-    "SELECT id, incident_id, label, age_years, triage_priority, status, notes, created_by, created_at, updated_at FROM victims_casualties ORDER BY id",
+    "SELECT id, incident_id, label, age_years, area, triage_priority, status, notes, created_by, created_at, updated_at FROM victims_casualties ORDER BY id",
   SUPPLY: "SELECT id, name, quantity, unit, min_stock, updated_by, updated_at FROM inventory_supplies ORDER BY id",
 };
 
@@ -42,7 +42,7 @@ function toRecord<T extends SyncRecordType>(type: T, row: Row): SyncRecordDataMa
       } as SyncRecordDataMap[T];
     case "VICTIM":
       return {
-        id: text("id"), incidentId: optional("incident_id"), label: optional("label"), ageYears: (row.age_years ?? null) as number | null,
+        id: text("id"), incidentId: optional("incident_id"), label: optional("label"), ageYears: (row.age_years ?? null) as number | null, area: optional("area"),
         triagePriority: text("triage_priority"), status: text("status"), notes: optional("notes"), createdBy: text("created_by"),
         createdAt: text("created_at"), updatedAt: text("updated_at"),
       } as SyncRecordDataMap[T];
@@ -128,8 +128,8 @@ async function insertRecord(db: import("expo-sqlite").SQLiteDatabase, write: Syn
     case "VICTIM": {
       const d = write.data;
       await db.runAsync(
-        "INSERT INTO victims_casualties (id, incident_id, label, age_years, triage_priority, status, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        d.id, d.incidentId, d.label, d.ageYears, d.triagePriority, d.status, d.notes, d.createdBy, d.createdAt, d.updatedAt,
+        "INSERT INTO victims_casualties (id, incident_id, label, age_years, area, triage_priority, status, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        d.id, d.incidentId, d.label, d.ageYears, d.area, d.triagePriority, d.status, d.notes, d.createdBy, d.createdAt, d.updatedAt,
       );
       return;
     }
@@ -163,8 +163,8 @@ async function updateRecord(db: import("expo-sqlite").SQLiteDatabase, write: Syn
     case "VICTIM": {
       const d = write.data;
       changes = (await db.runAsync(
-        "UPDATE victims_casualties SET incident_id = ?, label = ?, age_years = ?, triage_priority = ?, status = ?, notes = ?, created_by = ?, created_at = ?, updated_at = ? WHERE id = ?",
-        d.incidentId, d.label, d.ageYears, d.triagePriority, d.status, d.notes, d.createdBy, d.createdAt, d.updatedAt, d.id,
+        "UPDATE victims_casualties SET incident_id = ?, label = ?, age_years = ?, area = ?, triage_priority = ?, status = ?, notes = ?, created_by = ?, created_at = ?, updated_at = ? WHERE id = ?",
+        d.incidentId, d.label, d.ageYears, d.area, d.triagePriority, d.status, d.notes, d.createdBy, d.createdAt, d.updatedAt, d.id,
       )).changes;
       break;
     }

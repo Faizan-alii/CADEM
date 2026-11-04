@@ -19,6 +19,12 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 4. Start the server: `npx expo start -c`
 5. On your Android phone open **Expo Go** (same Wi-Fi as the PC) and scan the QR code.
 
+## Emergency Overview (Phase 09)
+
+The first tab now shows the situation at a glance: victims by triage (Immediate, Urgent, Delayed, Missing, Deceased), incidents by status, supplies that are low or out of stock, the latest created or changed records, and the sync status. Everything is read from this phone's own database, so it works without internet. Tap a figure to open the matching list (a triage or status tile opens that list already filtered); tap a recent entry to open the record. It refreshes when you come back to it, and with **Refresh now**. Details and limits: `docs/DASHBOARD.md`.
+
+Try it: open the first tab (Dashboard); add a victim with triage Urgent and look again: Urgent goes up by one. Tap Urgent: the Victims list opens with the Urgent filter. Add a supply with quantity 0: Out of stock goes up. The Synchronization card says "No sync has been done on this phone yet" until a real sync finished.
+
 ## Sync Center (Phase 08, not finished)
 
 Two-way sync between two phones over the same Wi-Fi, started by a QR code: both phones send and receive in one session, so a change made on either phone reaches the other (a change made on both is kept as a conflict for you to review). **What exists:** the sync engine, the encrypted protocol, the database tables (migration 3), the Start sync / Join sync screens and conflict review, all tested on the PC, including between two separate databases. **What is missing:** running it on phones. The connection between two phones needs a CADEM development build (a separate app made with EAS; Expo Go cannot host the connection), so in Expo Go the sync screens only say that. The TCP transport code exists and is tested on real sockets on one computer. Details, rules and limits: `docs/SYNC.md`.
@@ -76,7 +82,8 @@ Open the **Victims** tab. What you can do:
 - **List**: most urgent first (Immediate, Urgent, Delayed, Deceased), newest first inside a group. The filter buttons show real counts from the database.
 - **Search**: type part of a name; spaces at the start or end are ignored. Search and the priority filter work together.
 - **Details**: tap a record. Use **Edit victim** to change its fields, or **Change triage priority** to pick a new priority and press Update.
-- Triage priority (how urgent) and record status (where the case stands) are two separate fields. A DECEASED record cannot be "In care".
+- Triage priority (how urgent, or Missing / Deceased) and record status (where the case stands) are two separate fields. A DECEASED record cannot be "In care". A **MISSING** record (the person has not been found) can only be "Registered" or "Closed"; when the person is found, change the triage priority to a real category.
+- **Area** (optional): where the person was found, or last seen if missing (up to 80 characters). It is shown on the list, the details and is kept when records are synced.
 - There is no delete button on purpose: emergency records should not disappear by accident.
 
 ### Try it on the phone
@@ -93,7 +100,7 @@ Open the **Victims** tab. What you can do:
 ## Check the database on the phone (Phase 04)
 
 1. Start the app and unlock it as usual. Your profile must still be there; you do not need to create it again. The database upgrades itself on the first start.
-2. On the Dashboard press "Open profile". The "Local database" row must say **Schema version 3, foreign keys on**.
+2. On the Dashboard press "Open profile". The "Local database" row must say **Schema version 4, foreign keys on**.
 3. If instead you see the "Storage problem" screen, send a screenshot. Nothing was deleted; the upgrade is all-or-nothing.
 
 ## Run the database tests (on your PC)

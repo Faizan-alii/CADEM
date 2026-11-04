@@ -138,6 +138,36 @@ CREATE TABLE sync_history (
 CREATE INDEX idx_sync_conflicts_status ON sync_conflicts (status);
 CREATE INDEX idx_sync_history_started ON sync_history (started_at);`,
   },
+  {
+    description: "Missing triage option and victim area (victims table rebuilt, records copied)",
+    sql: `-- Migration 4. SQLite cannot change a CHECK rule in place, so the victims table is rebuilt with the new rules and every
+-- record is copied. Nothing else references this table (it only points out to incidents and rescuers).
+-- New: triage_priority may be 'MISSING' (never together with IN_CARE or TRANSFERRED), and an optional 'area' text.
+CREATE TABLE victims_casualties_new (
+  id TEXT PRIMARY KEY CHECK (length(id) > 0),
+  incident_id TEXT REFERENCES emergency_incidents (id) ON DELETE RESTRICT,
+  label TEXT CHECK (label IS NULL OR length(trim(label)) > 0),
+  age_years INTEGER CHECK (age_years IS NULL OR (age_years >= 0 AND age_years <= 120)),
+  area TEXT CHECK (area IS NULL OR (length(trim(area)) > 0 AND length(area) <= 80)),
+  triage_priority TEXT NOT NULL CHECK (triage_priority IN ('IMMEDIATE', 'URGENT', 'DELAYED', 'MISSING', 'DECEASED')),
+  status TEXT NOT NULL DEFAULT 'REGISTERED' CHECK (status IN ('REGISTERED', 'IN_CARE', 'TRANSFERRED', 'CLOSED')),
+  notes TEXT CHECK (notes IS NULL OR length(notes) <= 500),
+  created_by TEXT NOT NULL REFERENCES users_rescuers (id) ON DELETE RESTRICT,
+  created_at TEXT NOT NULL CHECK (created_at GLOB '????-??-??T??:??:??.???Z'),
+  updated_at TEXT NOT NULL CHECK (updated_at GLOB '????-??-??T??:??:??.???Z'),
+  CHECK (NOT (triage_priority = 'DECEASED' AND status = 'IN_CARE')),
+  CHECK (NOT (triage_priority = 'MISSING' AND status IN ('IN_CARE', 'TRANSFERRED')))
+);
+
+INSERT INTO victims_casualties_new (id, incident_id, label, age_years, triage_priority, status, notes, created_by, created_at, updated_at)
+  SELECT id, incident_id, label, age_years, triage_priority, status, notes, created_by, created_at, updated_at FROM victims_casualties;
+
+DROP TABLE victims_casualties;
+ALTER TABLE victims_casualties_new RENAME TO victims_casualties;
+
+CREATE INDEX idx_victims_incident ON victims_casualties (incident_id);
+CREATE INDEX idx_victims_triage_status ON victims_casualties (triage_priority, status);`,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

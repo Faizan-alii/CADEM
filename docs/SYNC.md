@@ -73,3 +73,7 @@ Phone A and phone B, same Wi-Fi, both with the development build and a profile.
 ## Limits
 
 Two phones at a time; no resume after a lost connection (start again: nothing was imported and a repeat adds no duplicates); the whole snapshot is read into memory; two independent records for the same real person are not detected or merged (different UUIDs; no automatic merging by name); no deletion sync; attachments do not exist in CADEM.
+
+## Missing triage and victim area (schema 4)
+
+Victim records carry an optional `area`, and the triage priority can be `MISSING`. Both travel in sync. `area` is left out of the hashed text while it is empty, so every victim that existed before keeps exactly the same record hash and the saved baselines stay valid. Incoming records are checked: area up to 80 characters, and a MISSING record may not be IN_CARE or TRANSFERRED. Because the database version is 4, a phone on version 3 and a phone on version 4 refuse to sync ("different database versions"): update CADEM on both phones.

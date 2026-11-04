@@ -27,6 +27,7 @@ export function VictimCard({ victim, onPress }: VictimCardProps) {
           Status: {VICTIM_STATUS_LABELS[victim.status]}
           {victim.ageYears !== null ? `  |  Age ${victim.ageYears}` : ""}
         </Text>
+        {victim.area ? <Text style={styles.line}>Area: {victim.area}</Text> : null}
         <Text style={styles.meta}>Updated {formatTime(victim.updatedAt)}</Text>
       </View>
     </Pressable>

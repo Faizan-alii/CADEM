@@ -24,6 +24,7 @@ export function describeRecord(type: SyncRecordType, data: SyncRecordData): [str
         ["Triage priority", TRIAGE_LABELS[d.triagePriority as keyof typeof TRIAGE_LABELS]],
         ["Record status", VICTIM_STATUS_LABELS[d.status]],
         ["Age", d.ageYears === null ? "Not recorded" : String(d.ageYears)],
+        ["Area", d.area ?? "Not recorded"],
         ["Notes", d.notes ?? "None"],
       ];
     }

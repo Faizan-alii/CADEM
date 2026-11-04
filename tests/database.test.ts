@@ -38,7 +38,7 @@ if (PHASE === "all") {
     await getDatabase();
     const status = await getDatabaseStatus();
     assert.equal(status.schemaVersion, SCHEMA_VERSION);
-    assert.equal(SCHEMA_VERSION, 3);
+    assert.equal(SCHEMA_VERSION, 4);
     assert.equal(status.foreignKeysEnabled, true);
     const names = (await rows<{ name: string }>("SELECT name FROM sqlite_master")).map((r) => r.name);
     for (const table of TABLES) assert.ok(names.includes(table), `missing table ${table}`);
@@ -80,6 +80,10 @@ if (PHASE === "all") {
     await rejects(insertVictim("v-label", { label: "  " }), /CHECK/i);
     await rejects(insertVictim("v-dead", { triage: "DECEASED", status: "IN_CARE" }), /CHECK/i);
     await insertVictim("v-dead-ok", { triage: "DECEASED", status: "CLOSED" });
+    await rejects(insertVictim("v-missing-care", { triage: "MISSING", status: "IN_CARE" }), /CHECK/i);
+    await rejects(insertVictim("v-missing-moved", { triage: "MISSING", status: "TRANSFERRED" }), /CHECK/i);
+    await insertVictim("v-missing-ok", { triage: "MISSING", status: "REGISTERED" });
+    await insertVictim("v-missing-closed", { triage: "MISSING", status: "CLOSED" });
     await insertSupply("s1", "Bandages", 10);
     await rejects(insertSupply("s-neg", "Gauze", -1), /CHECK/i);
     await rejects(insertSupply("s-min", "Gauze", 1, "box", -5), /CHECK/i);

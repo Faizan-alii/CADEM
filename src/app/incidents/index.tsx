@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
@@ -13,7 +13,7 @@ import { TextField } from "@/components/TextField";
 import { colors, incidentStatusColors, spacing, typography } from "@/constants/theme";
 import { toDataError } from "@/data/errors";
 import { countIncidentsByStatus, listIncidents } from "@/data/incidentRepository";
-import { INCIDENT_STATUSES, INCIDENT_STATUS_LABELS, type IncidentCounts, type IncidentStatus, type IncidentSummary } from "@/data/models";
+import { INCIDENT_STATUSES, INCIDENT_STATUS_LABELS, isIncidentStatus, type IncidentCounts, type IncidentStatus, type IncidentSummary } from "@/data/models";
 
 type Filter = "ALL" | IncidentStatus;
 const PAGE_LIMIT = 100;
@@ -23,6 +23,14 @@ export default function IncidentList() {
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
+  // The dashboard opens this list with ?status=... (or none for all incidents); `at` changes with every tap.
+  const params = useLocalSearchParams<{ status?: string; at?: string }>();
+  const linkedStatus = Array.isArray(params.status) ? params.status[0] : params.status;
+  const linkedAt = Array.isArray(params.at) ? params.at[0] : params.at;
+  useEffect(() => {
+    if (linkedAt === undefined) return;
+    setFilter(isIncidentStatus(linkedStatus) ? linkedStatus : "ALL");
+  }, [linkedStatus, linkedAt]);
   const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
   const [counts, setCounts] = useState<IncidentCounts | null>(null);
   const [error, setError] = useState<string | null>(null);
