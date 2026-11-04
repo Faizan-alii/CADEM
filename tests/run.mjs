@@ -35,6 +35,22 @@ async function bundle(name) {
   return outfile;
 }
 
+// One "phone" for the two-device tests: the whole data and sync layer, bundled twice so each copy has its own state and database.
+async function bundleDevice(name) {
+  const outfile = join(buildDir, `${name}.cjs`);
+  await esbuild({
+    entryPoints: [join(root, "tests", "device", "entry.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    external: ["node:sqlite"],
+    alias,
+    outfile,
+    logLevel: "warning",
+  });
+  return outfile;
+}
+
 let failed = 0;
 function node(label, file, env = {}) {
   const result = spawnSync(process.execPath, ["--no-warnings", "--test", file], {
@@ -61,6 +77,10 @@ const victims = await bundle("victims");
 const incidents = await bundle("incidents");
 const inventory = await bundle("inventory");
 const sync = await bundle("sync");
+const tcp = await bundle("tcp");
+const twoDevices = await bundle("twodevices");
+const deviceA = await bundleDevice("deviceA");
+const deviceB = await bundleDevice("deviceB");
 const dbFile = (name) => {
   const file = join(buildDir, `${name}.db`);
   rmSync(file, { force: true });
@@ -89,6 +109,8 @@ node("inventory: restart write (process 1)", inventory, { PHASE: "write", TEST_D
 node("inventory: restart read (process 2)", inventory, { PHASE: "read", TEST_DB_FILE: inventoryRestart });
 
 node("sync: engine, protocol, encryption, sessions", sync);
+node("tcp: transport adapter over real sockets", tcp);
+node("two devices: two-way sync between two separate databases", twoDevices, { DEVICE_A: deviceA, DEVICE_B: deviceB });
 
 const restart = dbFile("restart");
 const written = node("restart: write records (process 1)", database, { PHASE: "write", TEST_DB_FILE: restart });

@@ -9,9 +9,12 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { StatusIndicator } from "@/components/StatusIndicator";
 import { colors, radius, sizing, spacing, typography } from "@/constants/theme";
 import { toDataError } from "@/data/errors";
-import { failStaleSyncRuns, listOpenConflicts, type OpenConflict } from "@/data/syncRepository";
-import { SYNC_TYPE_LABELS } from "@/sync/records";
-import { TRANSPORT_UNAVAILABLE_MESSAGE, getPhoneTransport } from "@/sync/transport";
+import { failStaleSyncRuns, listOpenConflicts, readLocalRecord, type OpenConflict } from "@/data/syncRepository";
+import { describeRecord } from "@/sync/describe";
+import { resolveConflict } from "@/sync/importer";
+import { getPhoneTransport } from "@/sync/phoneTransport";
+import { SYNC_TYPE_LABELS, validateRecord, type SyncRecordData } from "@/sync/records";
+import { TRANSPORT_UNAVAILABLE_MESSAGE } from "@/sync/transport";
 
 export default function SyncCenter() {
   const router = useRouter();
@@ -47,30 +50,26 @@ export default function SyncCenter() {
 
   return (
     <Screen>
-      <ScreenHeading title="Sync Center" description="Copy records from one phone to another over the same Wi-Fi. No internet is needed." />
+      <ScreenHeading title="Sync Center" description="Exchange records with another CADEM phone over the same Wi-Fi. No internet is needed." />
       <Text style={styles.text}>
-        One direction only: the phone that sends is not changed. The phone that receives shows a preview and asks you
+        Both phones send and receive in one session, so a change made on either phone reaches the other. Each phone asks its own person
         before anything is saved. Nothing is ever deleted.
       </Text>
       {transportReady ? null : <StatusIndicator label={TRANSPORT_UNAVAILABLE_MESSAGE} variant="alert" />}
-      <Button label="Send Data" onPress={() => router.push("/sync/send")} />
-      <Button label="Receive Data" onPress={() => router.push("/sync/receive")} />
+      <Button label="Start sync (show QR code)" onPress={() => router.push("/sync/host")} />
+      <Button label="Join sync (scan QR code)" onPress={() => router.push("/sync/join")} />
 
       <SectionHeading title="Conflicts to review" />
       {error ? <StatusIndicator label={error} variant="alert" /> : null}
       {conflicts === null ? (
         <Text style={styles.text}>Loading...</Text>
       ) : conflicts.length === 0 ? (
-        <Text style={styles.text}>No conflicts. Records that changed on both phones are listed here; your own version is always kept.</Text>
+        <Text style={styles.text}>No conflicts. A record that was changed on both phones is listed here. Your own version is always kept until you decide.</Text>
       ) : (
         <>
           <StatusIndicator label={`${conflicts.length} ${conflicts.length === 1 ? "conflict" : "conflicts"} need review`} variant="alert" />
           {conflicts.slice(0, 20).map((conflict) => (
-            <View key={conflict.id} style={styles.card}>
-              <Text style={styles.cardTitle}>{SYNC_TYPE_LABELS[conflict.type]}</Text>
-              <Text style={styles.text}>{conflict.reason}</Text>
-              <Text style={styles.meta}>Your version was kept. The other phone's version is saved for review.</Text>
-            </View>
+            <ConflictCard key={conflict.id} conflict={conflict} onResolved={() => setReload((count) => count + 1)} />
           ))}
         </>
       )}
@@ -78,11 +77,76 @@ export default function SyncCenter() {
   );
 }
 
+function Versions({ title, lines }: { title: string; lines: [string, string][] | null }) {
+  return (
+    <View style={styles.version}>
+      <Text style={styles.versionTitle}>{title}</Text>
+      {lines === null ? <Text style={styles.meta}>This phone has no such record.</Text> : lines.map(([label, value]) => (
+        <Text key={label} style={styles.line}>
+          {label}: {value}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+// One record that was changed on both phones. The person decides: keep this phone's version, or take the other one.
+function ConflictCard({ conflict, onResolved }: { conflict: OpenConflict; onResolved: () => void }) {
+  const [mine, setMine] = useState<[string, string][] | null | undefined>(undefined); // undefined = loading
+  const [theirs, setTheirs] = useState<[string, string][] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    readLocalRecord(conflict.type, conflict.recordId)
+      .then((local) => {
+        if (!cancelled) setMine(local ? describeRecord(conflict.type, local as SyncRecordData) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setMine(null);
+      });
+    try {
+      const checked = validateRecord(conflict.type, JSON.parse(conflict.incomingJson));
+      setTheirs(checked.ok ? describeRecord(conflict.type, checked.data as SyncRecordData) : null);
+    } catch {
+      setTheirs(null);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [conflict]);
+
+  async function choose(choice: "mine" | "theirs") {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    const result = await resolveConflict(conflict.id, choice);
+    setBusy(false);
+    if (result.ok) onResolved();
+    else setMessage(result.message);
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{SYNC_TYPE_LABELS[conflict.type].replace(/s$/, "")} conflict</Text>
+      <Text style={styles.text}>{conflict.reason}</Text>
+      <Versions title="This phone (kept for now)" lines={mine ?? null} />
+      <Versions title="The other phone" lines={theirs} />
+      {message ? <StatusIndicator label={message} variant="alert" /> : null}
+      <Button label="Keep my version" variant="secondary" onPress={() => void choose("mine")} busy={busy} />
+      <Button label="Use the other phone's version" variant="secondary" onPress={() => void choose("theirs")} disabled={busy || theirs === null} />
+      <Text style={styles.meta}>The choice is applied to this phone at once and reaches the other phone at the next sync.</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   text: { ...typography.body, color: colors.textSecondary },
+  line: { ...typography.body, color: colors.textPrimary },
   meta: { ...typography.meta, color: colors.textMuted },
   card: {
-    gap: spacing.xs,
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderWidth: sizing.border,
     borderColor: colors.yellow,
@@ -90,4 +154,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   cardTitle: { ...typography.sectionTitle, color: colors.textPrimary },
+  version: { gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: spacing.sm },
+  versionTitle: { ...typography.meta, color: colors.yellow, fontWeight: "800" },
 });

@@ -189,3 +189,37 @@ Tests actually run (PC): `npx tsc --noEmit`, `npm run typecheck:tests`, `npm run
 Bugs found by the tests and fixed: a race where closing the connection during cancel made the sender report failed instead of cancelled; strangers held the single connection slot until a timeout.
 
 NOT done: the transport between phones, any test with two phones, any test of the camera or of the new screens on a phone, a security review. Lint not run. Phase 08 is therefore NOT complete.
+
+## Phase 08 — transport code (development build still to do)
+
+Phone check reported by the developer: the Profile screen shows "Schema version 3" (migration 3 ran on the phone).
+
+Research: `react-native-tcp-socket` 6.4.3 (client and server, `net`-like API, bundles `buffer`) is a classic native module (`ReactContextBaseJavaModule`), not a New Architecture module; whether it runs on React Native 0.86 (New Architecture only) through the compatibility layer could not be confirmed from the web or the source and is UNVERIFIED. Developer approved: `expo-dev-client` (~57.0.20), `expo-network` (~57.0.3), `react-native-tcp-socket` (^6.4.3), and the Android package name `com.cadem.app`.
+
+Files created: `src/sync/framing.ts`, `src/sync/tcpTransport.ts`, `src/sync/phoneTransport.ts`, `eas.json` (development profile, APK), `tests/tcp.test.ts`. Modified: `src/sync/transport.ts` (the null `getPhoneTransport` moved out; message text), the three `src/app/sync/` screens (import), `app.json` (`android.package`), `package.json`, `package-lock.json`, `tests/run.mjs`.
+
+Tests actually run (PC): `npx tsc --noEmit`, `npm run typecheck:tests` and `npm run test:db` pass, including 4 new TCP steps (the adapter on real sockets via Node's `net`, whole sessions). `expo export --platform android` builds with the new packages; `expo config --type prebuild` shows the dev-client and camera plugins.
+
+NOT done: the EAS development build, installing it on two phones, any run of `react-native-tcp-socket` on a phone, the two-phone sync test, the security review. Phase 08 stays INCOMPLETE.
+
+## Phase 08 — review fixes while the development build was queued
+
+The EAS development build (project `@faizannnaliis-team/CADEM`, package `com.cadem.app`) was queued on the free tier for a long time; it had not started when this was written.
+
+Found in review and fixed: the sender gave up after 30 seconds of silence even though the receiver's person may need minutes to read the preview. After all batches are served it now waits up to 10 minutes (`reviewTimeoutMs`). New test (26 sync steps); the mutation that restores the old behavior is caught. Also: `eas.json` got `cli.appVersionSource: "local"` (removes the EAS warning); the unneeded microphone permission was removed (`recordAudioAndroid: false`; the queued build still has it).
+
+Tests actually run (PC): `tsc`, `typecheck:tests`, `npm run test:db` pass (26 sync + 4 TCP steps). Still NOT done: the build, any phone run, the two-phone test (steps in `docs/SYNC.md`).
+
+## Phase 08 fix — two-way synchronization
+
+Problem reported: A creates a victim and syncs to B; B changes the triage and syncs back; A still showed the old triage.
+
+Root cause (reproduced on the real code first): the baseline was written only by the receiving phone, so the original sender A had none for B; B's edit then reached A as "different and never synced before" and was classed as a conflict (A kept the old triage, B's version only sat in `sync_conflicts`). The design was also one-way, so a return trip needed a separate session.
+
+Change (no schema change, no new package): protocol 2. One session, both directions (`SyncSession` replaces `SenderSession` / `ReceiverSession`); every batch carries the sender's base hints (the hash the sender last agreed on with the receiver, covered by the batch hash); new decision rule `decideAction(incoming, local, ownBaseline, senderBase)` (update / keep local / conflict from either common starting point); an open conflict ends by itself when both phones become identical; conflict review with Keep my version / Use the other phone's version (`resolveConflict`, baseline moves so no false conflict follows). Screens: `SyncFlow` for host and guest (`host.tsx`, `join.tsx` replace `send.tsx`, `receive.tsx`), Sync Center shows both versions of each conflict.
+
+Files: new `src/sync/describe.ts`, `src/components/sync/SyncFlow.tsx`, `src/app/sync/host.tsx`, `join.tsx`, `tests/device/entry.ts`, `tests/twodevices.test.ts`; modified `src/sync/{transfer,plan,importer,session}.ts`, `src/data/syncRepository.ts`, `src/app/sync/index.tsx`, `tests/{run.mjs,sync.test.ts,tcp.test.ts}`, docs. Removed: `src/app/sync/send.tsx`, `receive.tsx`.
+
+Tests actually run (PC): `tsc`, `typecheck:tests`, `npm run test:db` pass: sync 18, tcp 3, two devices 13 (each "phone" is its own bundled copy of the data layer with its own in-memory SQLite database; sessions over the in-memory wire and over real TCP on 127.0.0.1). The V-101 acceptance scenario passes: A shows Yellow after B's change, still one victim, incident link and other fields intact, no conflict; A's change reaches B; repeat sync touches nothing. Mutation check: 9 deliberate breaks, all caught, including "ignore the sender's base hint" (the original bug). Android bundle builds.
+
+NOT done: any test on two phones, camera and screens on phones for the new flow. Not built: automatic merging of two records of the same real person.

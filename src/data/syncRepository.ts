@@ -195,6 +195,11 @@ export async function applySyncChanges(peerDeviceId: string, changes: ChangeSet,
            ON CONFLICT (peer_device_id, record_type, record_id) DO UPDATE SET content_hash = excluded.content_hash, synced_at = excluded.synced_at`,
           peerDeviceId, base.type, base.id, base.hash, now,
         );
+        // Both phones now hold this exact version, so an open conflict about it is over.
+        await db.runAsync(
+          "UPDATE sync_conflicts SET status = 'RESOLVED' WHERE peer_device_id = ? AND record_type = ? AND record_id = ? AND status = 'OPEN'",
+          peerDeviceId, base.type, base.id,
+        );
       }
       for (const conflict of changes.conflicts) {
         await db.runAsync(
@@ -294,3 +299,94 @@ export async function listOpenConflicts(): Promise<OpenConflict[]> {
   }
 }
 
+
+// ---- Conflict review ----
+
+export type ConflictDetail = {
+  id: string;
+  peerDeviceId: string;
+  type: SyncRecordType;
+  recordId: string;
+  reason: string;
+  incomingJson: string;
+  incomingHash: string;
+  status: string;
+};
+
+export async function getConflict(id: string): Promise<ConflictDetail | null> {
+  try {
+    const row = await withDatabase((db) =>
+      db.getFirstAsync<Row>(
+        "SELECT id, peer_device_id, record_type, record_id, reason, incoming_json, incoming_hash, status FROM sync_conflicts WHERE id = ?",
+        id,
+      ),
+    );
+    if (!row) return null;
+    return {
+      id: row.id as string, peerDeviceId: row.peer_device_id as string, type: row.record_type as SyncRecordType,
+      recordId: row.record_id as string, reason: row.reason as string, incomingJson: row.incoming_json as string,
+      incomingHash: row.incoming_hash as string, status: row.status as string,
+    };
+  } catch (error) {
+    throw toDataError(error);
+  }
+}
+
+// This phone's current version of one record, or null.
+export async function readLocalRecord<T extends SyncRecordType>(type: T, id: string): Promise<SyncRecordDataMap[T] | null> {
+  try {
+    const row = await withDatabase((db) => db.getFirstAsync<Row>(SELECTS[type].replace(" ORDER BY id", " WHERE id = ?"), id));
+    return row ? toRecord(type, row) : null;
+  } catch (error) {
+    throw toDataError(error);
+  }
+}
+
+// "Keep mine": the local record stays as it is. The other phone's version counts as seen, so the next sync
+// sees "only this phone changed it" (and the other phone is told to take this version) instead of a new conflict.
+export async function resolveConflictKeepMine(id: string, now: string = nowUtc()): Promise<void> {
+  try {
+    await withTransaction(async (db) => {
+      const row = await db.getFirstAsync<Row>("SELECT peer_device_id, record_type, record_id, incoming_hash FROM sync_conflicts WHERE id = ? AND status = 'OPEN'", id);
+      if (!row) throw new DataError("not-found", "Conflict not found or already resolved.");
+      const exists = await db.getFirstAsync<{ id: string }>(`SELECT id FROM ${TABLES[row.record_type as SyncRecordType]} WHERE id = ?`, row.record_id as string);
+      if (exists) {
+        await db.runAsync(
+          `INSERT INTO sync_baseline (peer_device_id, record_type, record_id, content_hash, synced_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (peer_device_id, record_type, record_id) DO UPDATE SET content_hash = excluded.content_hash, synced_at = excluded.synced_at`,
+          row.peer_device_id as string, row.record_type as string, row.record_id as string, row.incoming_hash as string, now,
+        );
+      }
+      await db.runAsync("UPDATE sync_conflicts SET status = 'RESOLVED' WHERE id = ?", id);
+    });
+  } catch (error) {
+    throw toDataError(error);
+  }
+}
+
+// "Use theirs": the stored incoming version is written over the local record (or inserted when there is none) in one
+// transaction, the baseline moves to it, and the foreign keys are checked before the commit. A failure changes nothing.
+export async function resolveConflictUseIncoming(id: string, write: SyncWrite, now: string = nowUtc()): Promise<void> {
+  try {
+    await withTransaction(async (db) => {
+      const row = await db.getFirstAsync<Row>("SELECT peer_device_id, record_type, record_id, incoming_hash FROM sync_conflicts WHERE id = ? AND status = 'OPEN'", id);
+      if (!row) throw new DataError("not-found", "Conflict not found or already resolved.");
+      if (write.type !== row.record_type || write.data.id !== row.record_id || write.hash !== row.incoming_hash) {
+        throw new DataError("invalid-input", "The stored version does not match the conflict.");
+      }
+      const exists = await db.getFirstAsync<{ id: string }>(`SELECT id FROM ${TABLES[write.type]} WHERE id = ?`, write.data.id);
+      if (exists) await updateRecord(db, write);
+      else await insertRecord(db, write);
+      await db.runAsync(
+        `INSERT INTO sync_baseline (peer_device_id, record_type, record_id, content_hash, synced_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (peer_device_id, record_type, record_id) DO UPDATE SET content_hash = excluded.content_hash, synced_at = excluded.synced_at`,
+        row.peer_device_id as string, write.type, write.data.id, write.hash, now,
+      );
+      await db.runAsync("UPDATE sync_conflicts SET status = 'RESOLVED' WHERE id = ?", id);
+      const broken = await db.getAllAsync<{ table: string }>("PRAGMA foreign_key_check");
+      if (broken.length > 0) throw new DataError("integrity", "foreign_key_check found a broken reference.");
+    });
+  } catch (error) {
+    throw toDataError(error);
+  }
+}

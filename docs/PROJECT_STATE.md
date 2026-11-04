@@ -2,7 +2,7 @@
 
 Short continuity summary. It does not replace reading the real source files. Before a phase, open the files that will change, plus `package.json` and `app.json`.
 
-Last updated: Phase 08 in progress (engine done, transport missing). Phase 09 not started.
+Last updated: Phase 08 in progress (two-way sync built and PC-tested; not yet tested on two phones). Phase 09 not started.
 
 ## Status
 
@@ -16,7 +16,7 @@ Last updated: Phase 08 in progress (engine done, transport missing). Phase 09 no
 | 05 Victim management and rapid triage | Complete (developer reported all phone tests passed and approved it) |
 | 06 Incident management | Complete (phone checks reported OK) |
 | 07 Emergency inventory | Complete (phone checks reported OK) |
-| 08 QR-assisted device-to-device sync | INCOMPLETE: engine, protocol, encryption, migration 3 and screens built and PC-tested; the phone-to-phone transport (needs a development build) and all two-phone testing are NOT done |
+| 08 QR-assisted device-to-device sync | INCOMPLETE: engine, protocol, encryption, migration 3, screens and TCP transport code built and PC-tested (also over real sockets on one computer). The development build, running on phones and the two-phone test are NOT done. Schema version 3 was seen on the phone |
 | 09 | Not started |
 
 ## Stack and environment
@@ -38,7 +38,7 @@ Last updated: Phase 08 in progress (engine done, transport missing). Phase 09 no
 ```
 src/app/         _layout.tsx (gate + shell), index.tsx (Dashboard), profile.tsx (hidden tab),
                  victims/ and incidents/ (each: _layout stack, index list, new, [id]/index details, [id]/edit;
-                 incidents also [id]/link), inventory/ (same four screens), sync/ (index, send, receive)
+                 incidents also [id]/link), inventory/ (same four screens), sync/ (index, host, join)
 src/auth/        authService.ts, AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 src/security/    pinHash.ts, pinStore.ts
 src/data/        database.ts, schema.ts (MIGRATIONS), models.ts, errors.ts, ids.ts, validation.ts (incl. likePattern),
@@ -60,8 +60,8 @@ docs/            DATABASE_SCHEMA, SECURITY_NOTES, DESIGN_SYSTEM, ARCHITECTURE_DE
 - Phase 06: Incidents module. List (open and in-progress first, closed last) with search on title and description, status filter buttons with real counts, and a linked-victim count on each card; create (title required, description optional, starts OPEN, reporter = unlocked profile); details (description, reporter, created, updated, closed time, linked victims); edit (title and description only); explicit status change (Open, In progress, Closed; closing sets `closed_at`, reopening clears it); link and unlink victims with confirmation (the picker offers only unassigned victims). No delete.
 - Phase 06 follow-up: the Add victim form has an optional Incident selector (existing incidents, status shown, Clear button, "No incidents available" message). It saves the existing `incident_id`; `createVictim` rejects an incident that does not exist. Edit victim is unchanged. Tested on the PC; the phone report for this small feature was not explicit, so its checklist items stay open.
 - Phase 07: Inventory module. List (alphabetical, search by name, LOW STOCK / STOCK OK label, empty, no-match, loading and error states), add, details (quantity, unit, minimum, last updated, updated by), edit. Whole-number quantities. Low stock = quantity <= minimum stock (`isLowStock` in `models.ts`, used by list and details). Duplicate name + unit (case-insensitive) is refused by the existing unique index, with a message; nothing is merged. No delete. No schema change (the table has `updated_at` but no `created_at`, so no creation time is shown). Dashboard Inventory card says "Ready to use".
-- Phase 08 (incomplete): one-way sync engine (hash baseline, add/update/keep/conflict, nothing deleted, safety copy, one transaction), versioned protocol, XChaCha20-Poly1305 channel, sessions, Send Data / Receive Data / conflict list screens, migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`). See `docs/SYNC.md`. The real transport is missing: the screens say a development build is needed. New dependencies: `@noble/ciphers`, `expo-camera`, `qrcode-generator`.
-- Not built: the sync transport between phones; delete or archive for victims and incidents; ON_HOLD status.
+- Phase 08 (incomplete): two-way sync engine (protocol 2: both phones send and receive in one session, base hints, `docs/SYNC.md`); first it was one-way (hash baseline, add/update/keep/conflict, nothing deleted, safety copy, one transaction), versioned protocol, XChaCha20-Poly1305 channel, sessions, Start sync / Join sync screens and conflict review (Keep mine / Use theirs), migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`). See `docs/SYNC.md`. Transport: TCP code in `src/sync/tcpTransport.ts` / `phoneTransport.ts`; it works only in a development build (`com.cadem.app`, `eas.json`), the screens say so in Expo Go. New dependencies: `@noble/ciphers`, `expo-camera`, `qrcode-generator`, `expo-dev-client`, `expo-network`, `react-native-tcp-socket`.
+- Not done: running the transport on phones and the two-phone test; delete or archive for victims and incidents; ON_HOLD status.
 
 ## Data layer (`src/data/`)
 
@@ -90,7 +90,7 @@ docs/            DATABASE_SCHEMA, SECURITY_NOTES, DESIGN_SYSTEM, ARCHITECTURE_DE
 
 ## Next phase scope
 
-Finish Phase 08: add a development build with a native TCP module and `expo-network` behind `getPhoneTransport()`, then test on two phones. Phase 09 is not specified; do not start it.
+Finish Phase 08: build the development build with EAS, install it on both phones, test on two phones, then a security review. Phase 09 is not specified; do not start it.
 
 ## Working rules
 

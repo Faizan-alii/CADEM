@@ -2,7 +2,7 @@
 
 **Context-Aware Disaster Emergency Mesh**: an offline-first Android app for emergency rescue teams.
 
-**Status: Phase 08 in progress (the sync engine is built; phone-to-phone transport is not).** Phase 07 is complete: Inventory works: you can add, search, view and edit emergency supplies, and low-stock items are marked. Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. The Sync tab now has Send Data and Receive Data screens, but they cannot connect two phones yet (see `docs/SYNC.md`). Everything is saved in the local SQLite database on the phone and needs no internet.
+**Status: Phase 08 in progress (the sync engine and the TCP transport code are built and tested on the PC; they have not run on a phone yet).** Phase 07 is complete: Inventory works: you can add, search, view and edit emergency supplies, and low-stock items are marked. Incident management works: you can create, search, filter, view and edit incidents, change their status, and link existing victims to them. Victim management (Phase 05), the profile and PIN lock, and the database work as before. The Sync tab has two-way sync (Start sync / Join sync) and a conflict review list; it needs the development build and has not been tested on two phones yet (see `docs/SYNC.md`). Everything is saved in the local SQLite database on the phone and needs no internet.
 
 ## Stack
 
@@ -21,7 +21,7 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 
 ## Sync Center (Phase 08, not finished)
 
-One-way copy from phone A to phone B over the same Wi-Fi, started by a QR code. **What exists:** the sync engine, the encrypted protocol, the database tables (migration 3) and the Send Data / Receive Data / conflict list screens, all tested on the PC. **What is missing:** the connection between two phones. It needs a CADEM development build (Expo Go cannot host the connection), so Send Data and Receive Data currently say that and do nothing else. Details, rules and limits: `docs/SYNC.md`.
+Two-way sync between two phones over the same Wi-Fi, started by a QR code: both phones send and receive in one session, so a change made on either phone reaches the other (a change made on both is kept as a conflict for you to review). **What exists:** the sync engine, the encrypted protocol, the database tables (migration 3), the Start sync / Join sync screens and conflict review, all tested on the PC, including between two separate databases. **What is missing:** running it on phones. The connection between two phones needs a CADEM development build (a separate app made with EAS; Expo Go cannot host the connection), so in Expo Go the sync screens only say that. The TCP transport code exists and is tested on real sockets on one computer. Details, rules and limits: `docs/SYNC.md`.
 
 After `git pull` / copying this version run `npm ci` (new packages: `@noble/ciphers`, `expo-camera`, `qrcode-generator`) and delete the old `src\app\sync.tsx` if it is still there. The database is upgraded to version 3 the first time the app starts; existing records are not touched.
 

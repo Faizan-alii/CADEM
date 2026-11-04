@@ -22,14 +22,8 @@ export interface FrameConnector {
 
 export type Transport = { listener: FrameListener; connector: FrameConnector };
 
-// The real phone-to-phone transport needs a server socket, which Expo Go does not provide (it needs a
-// development build with a native TCP module). Until that module is added this returns null and the
-// screens say so instead of pretending to work.
-export function getPhoneTransport(): Transport | null {
-  return null;
-}
 export const TRANSPORT_UNAVAILABLE_MESSAGE =
-  "Sending and receiving between phones needs a CADEM development build. It does not work inside Expo Go.";
+  "Sending and receiving between phones needs the CADEM development build app. It does not work inside Expo Go.";
 
 // ---- In-memory wire for tests ----
 

@@ -23,9 +23,8 @@ import { planImport, readSnapshot, runImport } from "../src/sync/importer";
 import { decideAction, toChangeSet, type IncomingRecord, type SyncPlan } from "../src/sync/plan";
 import { canonicalJson, recordHash, validateRecord, type SyncRecordType } from "../src/sync/records";
 import { deriveSessionKeys, newSecret, openFrame, sealFrame } from "../src/sync/secureChannel";
-import { ReceiverSession, SenderSession, encodeQr, parseQr, type QrSession } from "../src/sync/session";
+import { encodeQr, parseQr, type QrSession } from "../src/sync/session";
 import { BATCH_SIZE, buildTransfer, checkBatch, validateManifest, type Snapshot } from "../src/sync/transfer";
-import { createLoopbackTransport } from "../src/sync/transport";
 
 const T = (n: number) => `2026-05-0${n}T10:00:00.000Z`;
 const B_RESCUER = "rescuer-device-b";
@@ -87,15 +86,25 @@ test("the database is at version 3 and this device gets one stable sync id", asy
 });
 
 test("decision rule: every case, no clocks involved", () => {
-  const [base, a, b] = ["b".repeat(64), "a".repeat(64), "c".repeat(64)];
+  const [base, a, b, c] = ["b".repeat(64), "a".repeat(64), "c".repeat(64), "d".repeat(64)];
   assert.equal(decideAction(a, null, null), "insert");
   assert.equal(decideAction(a, null, base), "insert", "missing locally is inserted even with a baseline");
   assert.equal(decideAction(a, a, null), "unchanged");
-  assert.equal(decideAction(a, a, base), "unchanged");
+  assert.equal(decideAction(a, a, base, base), "unchanged");
   assert.equal(decideAction(a, b, null), "conflict", "different and never synced: do not guess");
+  assert.equal(decideAction(a, b, null, null), "conflict");
+  // this phone's own baseline
   assert.equal(decideAction(a, base, base), "update", "only the sender changed it");
   assert.equal(decideAction(base, b, base), "keep-local", "only this phone changed it");
   assert.equal(decideAction(a, b, base), "conflict", "both changed it");
+  // the sender's hint alone (this phone never wrote a baseline, as when it was the original sender)
+  assert.equal(decideAction(a, base, null, base), "update", "hint says the sender based its change on what this phone still has");
+  assert.equal(decideAction(base, b, null, base), "keep-local", "the sender did not change it, this phone did");
+  assert.equal(decideAction(a, b, null, base), "conflict", "both changed it");
+  // the two baselines may disagree after a resolved conflict: either one names a common starting point
+  assert.equal(decideAction(a, b, base, b), "update", "the sender acknowledged this phone's version");
+  assert.equal(decideAction(c, a, a, base), "update");
+  assert.equal(decideAction(a, c, a, base), "keep-local");
 });
 
 test("record hashes ignore field order and extra fields; validation rejects bad data", () => {
@@ -134,7 +143,7 @@ test("manifest and batches: sizes, integrity, damaged data and invalid records a
     assert.ok(!result.ok);
     if (code && !result.ok) assert.equal(result.code, code);
   };
-  rejected((m) => (m.protocol = 2), "unsupported-protocol");
+  rejected((m) => (m.protocol = 1), "unsupported-protocol");
   rejected((m) => (m.schemaVersion = SCHEMA_VERSION - 1), "unsupported-schema");
   rejected((m) => (m.counts.VICTIM += 1));
   rejected((m) => (m.batches[1].batchId = m.batches[0].batchId));
@@ -399,219 +408,6 @@ test("QR code content: connection data only; expiry, bad host and bad key are re
     assert.ok(parseQr(encodeQr({ ...base, host })).ok, host);
   }
   assert.ok(!parseQr(encodeQr({ ...base, host: "172.32.0.1" })).ok);
-});
-
-// ---- Whole sessions over the in-memory wire (the real phone transport needs a development build) ----
-
-const DATA = snap({
-  RESCUER: [rescuerA],
-  INCIDENT: [incident("sess-inc")],
-  VICTIM: [victim("sess-vic-1", { incidentId: "sess-inc", label: "Secret Person Name" }), victim("sess-vic-2")],
-  SUPPLY: [supply("sess-sup", { name: "Session saline" })],
-});
-
-function makeSender(overrides: Partial<ConstructorParameters<typeof SenderSession>[0]> = {}, snapshot: Snapshot = DATA) {
-  const transport = createLoopbackTransport();
-  const sender = new SenderSession({
-    listener: transport.listener, getSnapshot: async () => snapshot, deviceId: "sender-device-01", deviceName: "Sender phone",
-    schemaVersion: SCHEMA_VERSION, requestTimeoutMs: 1500, helloTimeoutMs: 500, ...overrides,
-  });
-  const makeReceiver = (extra: Partial<ConstructorParameters<typeof ReceiverSession>[0]> = {}) =>
-    new ReceiverSession({
-      connector: transport.connector, deviceId: "receiver-dev-01", deviceName: "Receiver phone", schemaVersion: SCHEMA_VERSION,
-      requestTimeoutMs: 1500, approvalTimeoutMs: 1500, ...extra,
-    });
-  return { transport, sender, makeReceiver };
-}
-function qrOf(sender: SenderSession): QrSession {
-  const parsed = parseQr(sender.qrText!);
-  assert.ok(parsed.ok);
-  if (!parsed.ok) throw new Error("qr");
-  return parsed.data;
-}
-
-test("session: sender shows a QR with no records; receiver scans, sender approves, data arrives, B imports, A is unchanged", async () => {
-  const { transport, sender, makeReceiver } = makeSender();
-  await sender.start();
-  assert.equal(sender.state, "waiting");
-  assert.ok(!sender.qrText!.includes("Secret Person Name") && !sender.qrText!.includes("sess-vic"), "no record data in the QR code");
-  const qr = qrOf(sender);
-
-  const receiver = makeReceiver();
-  const running = receiver.start(qr);
-  await waitFor(() => sender.state === "pending-approval");
-  assert.equal(sender.receiver?.name, "Receiver phone");
-  assert.equal(sender.verificationCode, receiver.verificationCode, "both screens show the same code");
-  const sending = sender.approve();
-  await running;
-  assert.equal(receiver.state, "ready");
-  assert.equal(receiver.incoming.length, 5);
-  assert.equal(receiver.progress.received, receiver.progress.total);
-
-  const senderBefore = JSON.stringify(DATA);
-  const plan = await planImport(receiver.incoming, sender.receiver!.deviceId === "x" ? "" : receiver.sender!.deviceId);
-  assert.equal(plan.counts.inserted, 4, "the sender's rescuer is already here from the earlier tests");
-  assert.equal(plan.counts.unchanged, 1);
-  assert.equal(await getVictim("sess-vic-1"), null, "nothing imported before the person confirms");
-  const outcome = await runImport(plan, receiver.sender!.deviceId, { createBackup: stubBackup });
-  assert.ok(outcome.ok);
-  await receiver.finish({ status: "SYNCED", ...(outcome.ok ? outcome.counts : { inserted: 0, updated: 0, unchanged: 0, keptLocal: 0, conflicts: 0, failed: 0 }) });
-  await sending;
-  assert.equal(sender.state, "done");
-  assert.equal(sender.result?.inserted, 4);
-  assert.equal(sender.qrText, null, "the credential is gone");
-  assert.equal(JSON.stringify(DATA), senderBefore, "the sender's data was not touched");
-  assert.equal((await getVictim("sess-vic-1"))?.label, "Secret Person Name");
-  await assert.rejects(transport.connector.connect("127.0.0.1", 45454), "the temporary service is closed");
-});
-
-test("session: someone without the secret is dropped, a second receiver is turned away, the right one still works", async () => {
-  const { sender, makeReceiver } = makeSender();
-  await sender.start();
-  const qr = qrOf(sender);
-  const stranger = makeReceiver({ approvalTimeoutMs: 400 });
-  await stranger.start({ ...qr, secret: newSecret() });
-  assert.equal(stranger.state, "failed");
-  assert.equal(sender.state, "waiting", "the stranger did not end the session");
-
-  const real = makeReceiver();
-  const running = real.start(qr);
-  await waitFor(() => sender.state === "pending-approval");
-  const late = makeReceiver({ deviceId: "late-device-02", approvalTimeoutMs: 400 });
-  await late.start(qr);
-  assert.equal(late.state, "failed", "the one-time secret is used up");
-  assert.equal(sender.receiver?.deviceId, "receiver-dev-01");
-  await sender.deny();
-  await running;
-  assert.equal(real.state, "denied");
-  assert.equal(sender.state, "denied");
-});
-
-test("session: a stranger is dropped at once so the real receiver is not blocked; a transfer that does not match the scanned code is refused", async () => {
-  const { sender, makeReceiver } = makeSender(); // hello timeout is 500 ms
-  await sender.start();
-  const qr = qrOf(sender);
-  void makeReceiver({ approvalTimeoutMs: 800 }).start({ ...qr, secret: newSecret() });
-  await new Promise((resolve) => setTimeout(resolve, 30));
-  const real = makeReceiver();
-  const running = real.start(qr);
-  const started = Date.now();
-  await waitFor(() => sender.state === "pending-approval", 400);
-  assert.ok(Date.now() - started < 400, "joined without waiting for the stranger's timeout");
-  void sender.approve();
-  await running;
-  assert.equal(real.state, "ready");
-  await real.cancel();
-
-  // The code says one sender, the transfer comes from another: refused, nothing kept.
-  const other = makeSender();
-  await other.sender.start();
-  const wrong = other.makeReceiver();
-  const run2 = wrong.start({ ...qrOf(other.sender), senderDeviceId: "someone-else-99" });
-  await waitFor(() => other.sender.state === "pending-approval");
-  void other.sender.approve();
-  await run2;
-  assert.equal(wrong.state, "failed");
-  assert.equal(wrong.errorCode, "wrong-sender");
-  assert.equal(wrong.incoming.length, 0);
-});
-
-test("session: an expired session closes itself and refuses connections; an expired QR is refused by the scanner", async () => {
-  const { transport, sender } = makeSender({ ttlMs: 60 });
-  await sender.start();
-  const qr = qrOf(sender);
-  await waitFor(() => sender.state === "expired");
-  assert.equal(sender.qrText, null);
-  await assert.rejects(transport.connector.connect(qr.host, qr.port));
-  assert.ok(!parseQr(encodeQr(qr), new Date(Date.now() + 10_000)).ok);
-});
-
-test("session: cancelling by the sender or the receiver ends the other side and never looks successful", async () => {
-  const one = makeSender();
-  await one.sender.start();
-  const receiver = one.makeReceiver();
-  const running = receiver.start(qrOf(one.sender));
-  await waitFor(() => one.sender.state === "pending-approval");
-  void one.sender.approve();
-  await waitFor(() => receiver.state === "receiving" || receiver.state === "ready");
-  await one.sender.cancel();
-  await running;
-  assert.equal(one.sender.state, "cancelled");
-  assert.notEqual(receiver.state, "denied");
-  assert.ok(receiver.state === "failed" || receiver.state === "ready");
-
-  const two = makeSender();
-  await two.sender.start();
-  const r2 = two.makeReceiver();
-  const run2 = r2.start(qrOf(two.sender));
-  await waitFor(() => two.sender.state === "pending-approval");
-  void two.sender.approve();
-  await run2;
-  await r2.cancel();
-  await waitFor(() => two.sender.state === "cancelled");
-  assert.notEqual(two.sender.result?.status, "SYNCED");
-});
-
-test("session: a damaged batch is asked for again; a batch that stays damaged ends the transfer with nothing imported", async () => {
-  const flaky = makeSender({
-    transformBatch: (batch, attempt) => (attempt === 1 && batch.type === "VICTIM" ? { ...batch, records: batch.records.map((r) => ({ ...(r as object), label: "damaged" })) } : batch),
-  });
-  await flaky.sender.start();
-  const receiver = flaky.makeReceiver();
-  const running = receiver.start(qrOf(flaky.sender));
-  await waitFor(() => flaky.sender.state === "pending-approval");
-  void flaky.sender.approve();
-  await running;
-  assert.equal(receiver.state, "ready", "the retry repaired it");
-  assert.ok(receiver.incoming.every((r) => !(r.type === "VICTIM" && r.data.label === "damaged")));
-  await receiver.cancel();
-
-  const broken = makeSender({
-    transformBatch: (batch) => (batch.type === "VICTIM" ? { ...batch, records: batch.records.map((r) => ({ ...(r as object), label: "damaged" })) } : batch),
-  });
-  await broken.sender.start();
-  const r2 = broken.makeReceiver();
-  const run2 = r2.start(qrOf(broken.sender));
-  await waitFor(() => broken.sender.state === "pending-approval");
-  const before = await count("victims_casualties");
-  void broken.sender.approve();
-  await run2;
-  assert.equal(r2.state, "failed");
-  assert.equal(r2.errorCode, "integrity");
-  assert.equal(await count("victims_casualties"), before, "nothing imported");
-});
-
-test("session: a lost connection and a different database version both end the transfer cleanly", async () => {
-  const lost = makeSender({
-    transformBatch: () => {
-      throw new Error("sender stops");
-    },
-  });
-  await lost.sender.start();
-  const receiver = lost.makeReceiver();
-  const running = receiver.start(qrOf(lost.sender));
-  await waitFor(() => lost.sender.state === "pending-approval");
-  void lost.sender.approve();
-  await running;
-  assert.equal(receiver.state, "failed");
-  assert.ok(["interrupted", "unreachable"].includes(receiver.errorCode ?? ""));
-
-  const old = makeSender({ schemaVersion: SCHEMA_VERSION - 1 });
-  await old.sender.start();
-  const r2 = old.makeReceiver();
-  const run2 = r2.start(qrOf(old.sender));
-  await waitFor(() => old.sender.state === "pending-approval");
-  void old.sender.approve();
-  await run2;
-  assert.equal(r2.state, "failed");
-  assert.equal(r2.errorCode, "unsupported-schema");
-  assert.equal(r2.incoming.length, 0);
-
-  const unreachable = makeSender();
-  const r3 = unreachable.makeReceiver();
-  await r3.start({ sessionId: "session-0001", senderDeviceId: "sender-device-01", host: "127.0.0.1", port: 45454, secret: newSecret(), expiresAt: new Date(Date.now() + 1000).toISOString() });
-  assert.equal(r3.state, "failed");
-  assert.equal(r3.errorCode, "unreachable");
 });
 
 test("the local snapshot reads real records and leaves the database alone", async () => {

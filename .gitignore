@@ -49,3 +49,6 @@ example
 
 # temporary output of npm run test:db
 .tests-build/
+
+# graphify output (knowledge graph, rebuilt on demand)
+graphify-out/

@@ -32,19 +32,27 @@ export type PlanCounts = { total: number; inserted: number; updated: number; unc
 export type SyncPlan = { items: PlanItem[]; counts: PlanCounts };
 
 // The whole decision rule. Device clocks are never consulted: only content hashes.
-//  - baseline = the hash both devices agreed on at their last successful sync (null if there never was one)
-//  - nothing local                         -> insert
-//  - identical content                     -> unchanged
-//  - no baseline, different content        -> conflict (we cannot tell which one is right)
-//  - local still equals the baseline       -> the sender changed it: update
-//  - incoming still equals the baseline    -> only this device changed it: keep local
-//  - both differ from the baseline         -> conflict
-export function decideAction(incomingHash: string, localHash: string | null, baselineHash: string | null): Exclude<PlanAction, "invalid"> {
+//  - baseline  = the hash THIS phone last agreed on with the sender (null if never)
+//  - senderBase = the hash the SENDER last agreed on with this phone (null if never): a hint sent with the record
+//  Either one names the common starting point both phones had at their last sync.
+//  - nothing local                                  -> insert
+//  - identical content                              -> unchanged
+//  - local equals a common starting point, incoming does not -> the sender changed it: update
+//  - incoming equals a common starting point, local does not -> only this phone changed it: keep local
+//  - anything else (both changed, or no common starting point) -> conflict (we cannot tell which one is right)
+export function decideAction(
+  incomingHash: string,
+  localHash: string | null,
+  baselineHash: string | null,
+  senderBaseHash: string | null = null,
+): Exclude<PlanAction, "invalid"> {
   if (localHash === null) return "insert";
   if (incomingHash === localHash) return "unchanged";
-  if (baselineHash === null) return "conflict";
-  if (localHash === baselineHash) return "update";
-  if (incomingHash === baselineHash) return "keep-local";
+  const common = [baselineHash, senderBaseHash].filter((hash): hash is string => hash !== null);
+  const localUnchanged = common.includes(localHash);
+  const incomingUnchanged = common.includes(incomingHash);
+  if (localUnchanged && !incomingUnchanged) return "update";
+  if (incomingUnchanged && !localUnchanged) return "keep-local";
   return "conflict";
 }
 
@@ -79,7 +87,8 @@ function parentReferences(record: IncomingRecord): { type: SyncRecordType; id: s
 
 // Works out, for every incoming record, what would happen. Reads nothing and writes nothing.
 // Records are handled parents first (rescuers, incidents, victims, supplies), whatever order they arrived in.
-export function buildPlan(incoming: IncomingRecord[], local: LocalState): SyncPlan {
+// incomingBases: the sender's base hints, keyed "TYPE:id" (see decideAction).
+export function buildPlan(incoming: IncomingRecord[], local: LocalState, incomingBases: Map<string, string> = new Map()): SyncPlan {
   const ordered = [...incoming].sort((a, b) => SYNC_RECORD_TYPES.indexOf(a.type) - SYNC_RECORD_TYPES.indexOf(b.type));
   // Records that will exist after the sync: everything already here plus everything about to be inserted.
   const available = new Set(local.hashes.keys());
@@ -105,10 +114,10 @@ export function buildPlan(incoming: IncomingRecord[], local: LocalState): SyncPl
       continue;
     }
 
-    let action = decideAction(hash, localHash, local.baselines.get(key) ?? null);
+    let action = decideAction(hash, localHash, local.baselines.get(key) ?? null, incomingBases.get(key) ?? null);
     let reason: string | null = null;
     if (action === "conflict") {
-      reason = local.baselines.has(key) ? "changed on both phones since the last sync" : "different on both phones and never synced before";
+      reason = local.baselines.has(key) || incomingBases.has(key) ? "changed on both phones since the last sync" : "different on both phones and never synced before";
     }
 
     // A supply must keep a unique name and unit. A clash with a different record is a possible duplicate: never merged.

@@ -171,10 +171,29 @@ Verified on the PC (see `docs/DEVELOPMENT_LOG.md`):
 - [x] `tsc`, `npm run test:db` and an Android bundle build pass
 
 NOT done:
-- [ ] **Phone-to-phone transport** (development build, native TCP module, Wi-Fi address). Without it there is no real sync
-- [ ] Two-phone test: transfer of several records, update, insert, repeat without duplicates
+- [x] Transport code written and tested on real TCP sockets on one computer (framing, big frames, stranger, expiry, no Wi-Fi). Packages added: `expo-dev-client`, `expo-network`, `react-native-tcp-socket`; `eas.json` and `android.package` added
+- [ ] (EAS build queued, waiting) **Development build made with EAS and installed on both phones; `react-native-tcp-socket` actually works there** (unverified with React Native 0.86)
+- [ ] Two-phone test (steps in `docs/SYNC.md`): transfer of several records, update, insert, repeat without duplicates, conflict, cancel, expiry, Wi-Fi off
 - [ ] Camera permission and QR scan on a phone; Send, Receive and Sync Center screens on a phone; Android back button
 - [ ] Security review of the transport and channel
-- [ ] Run `npm ci`, delete the old `src\app\sync.tsx` if present, `npx expo start -c`; check the Profile screen shows "Schema version 3"
+- [x] Profile screen shows "Schema version 3" (developer-reported OK)
 
 Not built on purpose: bidirectional sync, mesh, Bluetooth, Wi-Fi Direct, cloud sync, conflict resolution screen, deletion sync, automatic victim merging.
+
+## Phase 08 fix — two-way synchronization (INCOMPLETE until the two-phone test passes)
+
+Verified on the PC between two separate test databases (see `docs/DEVELOPMENT_LOG.md`):
+- [x] Root cause reproduced and fixed (the sender had no baseline; base hints added)
+- [x] V-101: created on A, synced to B (same UUID), B changes Red to Yellow, synced back: A updates the existing record (no new victim, no conflict), shows Yellow; incident link, label, age, notes, creator intact
+- [x] The opposite direction: a change on A reaches B and B's earlier change stays
+- [x] Repeat sync: everything unchanged, nothing duplicated or touched
+- [x] Records only on one phone are kept (and exchanged); nothing deleted because it was absent from a transfer
+- [x] Changed on both phones: conflict on both, each keeps its own version, other version stored once, shown side by side; Keep mine / Use theirs both work and leave no new conflict
+- [x] Damaged, cancelled, interrupted and failed-backup sessions change nothing and never show as synced
+- [x] Works over real TCP sockets on one computer
+- [x] `tsc`, `npm run test:db` (18 + 3 + 13 sync steps), Android bundle; 9 of 9 mutations caught
+
+Still to do on the phones (steps in `docs/SYNC.md`):
+- [ ] Two-phone test with the development build, including the V-101 scenario on real phones
+- [ ] The new Start sync / Join sync screens and the conflict review screen on a phone
+- [ ] Delete `src\app\sync\send.tsx` and `receive.tsx` if they are still there (the routes are now `host` and `join`)

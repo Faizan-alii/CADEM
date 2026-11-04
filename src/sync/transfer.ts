@@ -16,7 +16,8 @@ import type { IncomingRecord } from "./plan";
 // The structured, versioned messages one device uses to describe and send its records.
 // The sender never sends SQL, and the receiver never executes anything it is sent.
 
-export const PROTOCOL_VERSION = 1;
+// Protocol 2: both phones send and receive in one session, and every batch carries the sender's "base hints".
+export const PROTOCOL_VERSION = 2;
 export const BATCH_SIZE = 50;
 export const MAX_BATCH_RECORDS = 200;
 export const MAX_BATCHES = 2000;
@@ -33,7 +34,9 @@ export type Manifest = {
   counts: Record<SyncRecordType, number>;
   batches: BatchInfo[];
 };
-export type Batch = { batchId: string; type: SyncRecordType; records: unknown[] };
+// bases: for the records of this batch that were synchronized with the receiver before, the content hash the
+// SENDER last agreed on with it. It lets the receiver tell "the sender changed it" from "both changed it".
+export type Batch = { batchId: string; type: SyncRecordType; records: unknown[]; bases: Record<string, string> };
 export type Snapshot = { [T in SyncRecordType]: SyncRecordDataMap[T][] };
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -41,15 +44,18 @@ const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const BATCH_ID = /^[a-z]+-\d{1,5}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-// Integrity value of a batch: SHA-256 over the canonical text of its records.
-export function batchHash(type: SyncRecordType, records: unknown[]): string {
+// Integrity value of a batch: SHA-256 over the canonical text of its records and of its base hints.
+export function batchHash(type: SyncRecordType, records: unknown[], bases: Record<string, string> = {}): string {
   const lines = records.map((record) => canonicalJson(type, record as never));
-  return bytesToHex(sha256(utf8ToBytes(`${type}|${lines.join("\n")}`)));
+  const hints = Object.keys(bases).sort().map((id) => `${id}=${bases[id]}`);
+  return bytesToHex(sha256(utf8ToBytes(`${type}|${lines.join("\n")}|${hints.join(",")}`)));
 }
 
 export function buildTransfer(
   snapshot: Snapshot,
   meta: { schemaVersion: number; senderDeviceId: string; senderName: string; sessionId: string; exportedAt: string },
+  // The sender's last agreed hash with the receiver, keyed "TYPE:id" (empty on a first sync).
+  baselines: Map<string, string> = new Map(),
 ): { manifest: Manifest; batches: Map<string, Batch> } {
   const batches = new Map<string, Batch>();
   const infos: BatchInfo[] = [];
@@ -60,8 +66,13 @@ export function buildTransfer(
     for (let start = 0, index = 0; start < records.length; start += BATCH_SIZE, index += 1) {
       const slice = records.slice(start, start + BATCH_SIZE);
       const batchId = `${type.toLowerCase()}-${index}`;
-      batches.set(batchId, { batchId, type, records: slice });
-      infos.push({ batchId, type, index, count: slice.length, sha256: batchHash(type, slice) });
+      const bases: Record<string, string> = {};
+      for (const record of slice) {
+        const hash = baselines.get(`${type}:${record.id}`);
+        if (hash) bases[record.id] = hash;
+      }
+      batches.set(batchId, { batchId, type, records: slice, bases });
+      infos.push({ batchId, type, index, count: slice.length, sha256: batchHash(type, slice, bases) });
     }
   }
   return { manifest: { protocol: PROTOCOL_VERSION, ...meta, counts, batches: infos }, batches };
@@ -125,7 +136,7 @@ export function validateManifest(raw: unknown, ownSchemaVersion: number): Valida
 }
 
 export type BatchCheck =
-  | { ok: true; valid: IncomingRecord[]; invalid: { id: string | null; type: SyncRecordType; reason: string }[] }
+  | { ok: true; valid: IncomingRecord[]; bases: Map<string, string>; invalid: { id: string | null; type: SyncRecordType; reason: string }[] }
   | { ok: false; code: "integrity" | "invalid"; reason: string };
 
 // Checks one received batch against the manifest: right id, right size, matching SHA-256, then every
@@ -135,8 +146,13 @@ export function checkBatch(info: BatchInfo, raw: unknown): BatchCheck {
     return { ok: false, code: "invalid", reason: "The batch does not match the manifest." };
   }
   if (raw.records.length !== info.count) return { ok: false, code: "integrity", reason: "The batch has the wrong number of records." };
-  if (batchHash(info.type, raw.records) !== info.sha256) {
+  const rawBases = isObject(raw.bases) ? raw.bases : {};
+  if (batchHash(info.type, raw.records, rawBases as Record<string, string>) !== info.sha256) {
     return { ok: false, code: "integrity", reason: "The batch was damaged during the transfer." };
+  }
+  const bases = new Map<string, string>();
+  for (const [id, hash] of Object.entries(rawBases)) {
+    if (typeof hash === "string" && HEX64.test(hash) && /^[A-Za-z0-9_-]{1,64}$/.test(id)) bases.set(`${info.type}:${id}`, hash);
   }
   const valid: IncomingRecord[] = [];
   const invalid: { id: string | null; type: SyncRecordType; reason: string }[] = [];
@@ -145,5 +161,5 @@ export function checkBatch(info: BatchInfo, raw: unknown): BatchCheck {
     if (result.ok) valid.push({ type: info.type, data: result.data } as IncomingRecord);
     else invalid.push({ id: isObject(record) && typeof record.id === "string" ? record.id.slice(0, 64) : null, type: info.type, reason: result.reason });
   }
-  return { ok: true, valid, invalid };
+  return { ok: true, valid, bases, invalid };
 }

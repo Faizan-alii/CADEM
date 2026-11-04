@@ -36,7 +36,7 @@ If the PIN is lost, or PIN data is damaged ("PIN data unavailable" screen), the 
 
 ## Sync (Phase 08)
 
-Sync messages are encrypted and authenticated with a key derived from a one-time secret shown only in the QR code (see `docs/SYNC.md`). The secret is single use, expires after 5 minutes, and is wiped when the session ends. The sender must approve the receiver. Received data is validated field by field, never executed, and applied only after the user confirms, in one transaction after a safety copy. The safety copy (`cadem-before-sync.db`) is an unencrypted copy of the database in the app's storage, like the database itself. Not verified: the transport, and the code has had no security audit. The channel is not described as end-to-end encrypted.
+Sync messages are encrypted and authenticated with a key derived from a one-time secret shown only in the QR code (see `docs/SYNC.md`). The secret is single use, expires after 5 minutes, and is wiped when the session ends. The sender must approve the receiver. Received data is validated field by field, never executed, and applied only after the user confirms, in one transaction after a safety copy. The safety copy (`cadem-before-sync.db`) is an unencrypted copy of the database in the app's storage, like the database itself. The transport is plain TCP on the local network; confidentiality and integrity come from the application-level encryption above, and the port accepts any connection but drops anything that is not a valid first message at once. Not verified: the transport on a phone, and the code has had no security audit. The channel is not described as end-to-end encrypted.
 
 ## Not verified yet
 

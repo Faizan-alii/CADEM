@@ -2,7 +2,7 @@
 
 Offline-first Android emergency-rescue app. Built phase by phase by a CS student (Faizan, Pakistan, beginner in mobile dev, writes Roman Urdu; Roman Urdu replies welcome, code and docs stay English).
 
-**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, but the phone-to-phone transport (needs a development build) and all two-phone testing are NOT done. Do not call it complete. Phase 09 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
+**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, the TCP transport code is written and tested on real sockets on one computer, but the EAS development build, running it on phones and all two-phone testing are NOT done. Do not call it complete. Phase 09 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
 
 ---
 
@@ -10,7 +10,7 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 
 **Goal:** rescue teams record victims, triage, incidents and supplies with no internet; later exchange records by QR and local network, then sync to a NestJS + PostgreSQL backend.
 
-**Stack:** Expo SDK 57 (`expo ~57.0.27`), React Native 0.86.3, React 19.2.3, expo-router ~57.0.25 (file-based, `src/app`), TypeScript ~6.0.3, npm, expo-sqlite ~57.0.4, expo-secure-store ~57.0.4, expo-crypto ~57.0.3, expo-camera ~57.0.6, qrcode-generator ^2.0.4, @noble/hashes ^2.4.0, @noble/ciphers ^2.4.0, esbuild ^0.28.2 (dev, test runner only). Other installed Expo packages: @expo/ui, expo-constants, expo-device, expo-font, expo-glass-effect, expo-image, expo-linking, expo-splash-screen, expo-status-bar, expo-symbols, expo-system-ui, expo-web-browser, react-native-gesture-handler, react-native-reanimated, react-native-safe-area-context, react-native-screens, react-native-web, react-native-worklets. `reactCompiler` and `typedRoutes` are ON in app.json (scheme `cadem`, plugins expo-sqlite, expo-secure-store, expo-camera). Alias `@/*` = `./src/*`. No environment variables, no backend yet.
+**Stack:** Expo SDK 57 (`expo ~57.0.27`), React Native 0.86.3, React 19.2.3, expo-router ~57.0.25 (file-based, `src/app`), TypeScript ~6.0.3, npm, expo-sqlite ~57.0.4, expo-secure-store ~57.0.4, expo-crypto ~57.0.3, expo-camera ~57.0.6, qrcode-generator ^2.0.4, expo-dev-client ~57.0.20, expo-network ~57.0.3, react-native-tcp-socket ^6.4.3, @noble/hashes ^2.4.0, @noble/ciphers ^2.4.0, esbuild ^0.28.2 (dev, test runner only). Other installed Expo packages: @expo/ui, expo-constants, expo-device, expo-font, expo-glass-effect, expo-image, expo-linking, expo-splash-screen, expo-status-bar, expo-symbols, expo-system-ui, expo-web-browser, react-native-gesture-handler, react-native-reanimated, react-native-safe-area-context, react-native-screens, react-native-web, react-native-worklets. `reactCompiler` and `typedRoutes` are ON in app.json (scheme `cadem`, plugins expo-sqlite, expo-secure-store, expo-camera). Alias `@/*` = `./src/*`. No environment variables, no backend yet.
 
 **Environment:** Windows, VS Code, `E:\Projects\CADEM`, Node 22.x, npm 10.x, Android 11 phone with Expo Go (SDK 57). Android only — never open the web target (web bundling errors about `expo-sqlite/web/worker.ts` are irrelevant).
 
@@ -38,9 +38,9 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 
 - Inventory: list (alphabetical, search by name, LOW STOCK / STOCK OK badge, count of low items), add, details, edit. Whole-number quantities. Low stock = `quantity <= minStock` (`isLowStock` in `models.ts`, used everywhere). Duplicate name+unit (case-insensitive) refused via the existing unique index; no merge. No delete. No `created_at` column exists, so no creation time is shown.
 
-- Sync (Phase 08, `docs/SYNC.md`): one-way A to B. Records travel (rescuers, incidents, victims, supplies; parents first) in SHA-256-checked batches of 50 over an encrypted channel (HKDF + XChaCha20-Poly1305, key from a one-time secret that only travels in the QR code). B previews, then after confirmation makes a safety copy (`cadem-before-sync.db`) and writes in one transaction. Rule per record with a per-peer baseline hash (no clocks): insert / skip / update / keep local / conflict (local kept, incoming stored in `sync_conflicts`). Nothing is ever deleted. Screens: `src/app/sync/` (index with conflict list, send, receive). `getPhoneTransport()` returns null until a development build with a native TCP module exists, so the screens only say so.
+- Sync (Phase 08, `docs/SYNC.md`): TWO-WAY, both phones send and receive in one session (protocol 2). It was one-way first; the bug (A kept the old triage after B's edit) came from the baseline being written only by the receiver, fixed with per-record base hints from the sender. Records travel (rescuers, incidents, victims, supplies; parents first) in SHA-256-checked batches of 50 over an encrypted channel (HKDF + XChaCha20-Poly1305, key from a one-time secret that only travels in the QR code). B previews, then after confirmation makes a safety copy (`cadem-before-sync.db`) and writes in one transaction. Rule per record with a per-peer baseline hash (no clocks): insert / skip / update / keep local / conflict (local kept, incoming stored in `sync_conflicts`). Nothing is ever deleted. Screens: `src/app/sync/` (`index` with conflict review (Keep mine / Use theirs), `host`, `join` via `components/sync/SyncFlow.tsx`). Transport: `tcpTransport.ts` (plain TCP lines, interface-based) + `phoneTransport.ts` (`getPhoneTransport()` returns null in Expo Go, where there is no native TCP module). It needs the development build (`eas.json`, android package `com.cadem.app`; a separate app from Expo Go with its own storage).
 
-**Not built:** the phone-to-phone transport, conflict resolution UI, deletion sync, bidirectional sync, mesh, cloud, backend, ON_HOLD status.
+**Not done:** the dev build, any phone run of the transport, the two-phone test. **Not built:** conflict resolution UI, deletion sync, bidirectional sync, mesh, cloud, backend, ON_HOLD status.
 
 ### Key decisions (do not reverse silently)
 
@@ -68,7 +68,7 @@ CADEM/
 │  │  ├─ victims/     _layout (Stack), index, new, [id]/index, [id]/edit
 │  │  ├─ incidents/   _layout (Stack), index, new, [id]/index, [id]/edit, [id]/link
 │  │  ├─ inventory/   _layout (Stack), index, new, [id]/index, [id]/edit
-│  │  └─ sync/        _layout (Stack), index (Sync Center + conflicts), send, receive
+│  │  └─ sync/        _layout (Stack), index (Sync Center + conflict review), host, join
 │  ├─ auth/           authService.ts (all PIN/profile/lock rules, injected deps, busy guard),
 │  │                  AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 │  ├─ security/       pinHash.ts (PBKDF2), pinStore.ts (SecureStore, shape validation)
@@ -113,13 +113,13 @@ CADEM/
 
 **Verified on the PC (Phase 07 session, Windows):** `npx tsc --noEmit`, `npm run typecheck:tests` and `npm run test:db` all pass (database 12, auth 13, victims 8, incidents 9 incl. the follow-up test, inventory 9, restart and migration steps). Inventory and the victim-incident selector have NO browser E2E test, only Node tests.
 
-**Phase 08 verification (PC, Windows):** `tsc` app and tests, `npm run test:db` (25 new sync steps) and an Android bundle build pass; mutation check: 10 breaks, all real ones caught after two extra tests. NOT tested: any transport, two phones, camera, the new screens on a phone. A first single-record-QR attempt was discarded and is in git stash `phase08-first-attempt` (do not use it unless asked).
+**Phase 08 verification (PC, Windows):** `tsc` app and tests, `npm run test:db` (18 sync + 3 TCP + 13 two-device steps; the two-device tests run two separate databases) and an Android bundle build pass; the phone showed Schema version 3; mutation check: 10 breaks, all real ones caught after two extra tests. NOT tested: any transport, two phones, camera, the new screens on a phone. A first single-record-QR attempt was discarded and is in git stash `phase08-first-attempt` (do not use it unless asked).
 
 **Phone-verified (user-reported, not item by item):** Phases 01–07. The Phase 06 follow-up (incident selector on Add victim) was not named explicitly; its items in `docs/PHASE_CHECKLIST.md` stay open. Repo check done: `.gitignore` is sound, no secrets or ignored files tracked, remote `origin` = github.com/Faizan-alii/CADEM, branch `main`. Phase 07 (with the follow-up) is committed (`118e907 Emergency inventory`) and pushed by the user; `main` equals `origin/main`.
 
 **Unverified / open:**
 
-1. Phase 08 transport: needs a development build (EAS cloud build is realistic: no Android SDK on the PC, Java 25) with a native TCP module (candidate `react-native-tcp-socket`, SDK 57 / RN 0.86 compatibility UNVERIFIED) and `expo-network`; ask before adding them. Then a two-phone test and a security review.
+1. Phase 08: the EAS development build was queued (free tier, slow; account `faizannnaliis-team`, project CADEM); when finished, install the APK on both phones and run the two-phone steps in `docs/SYNC.md`. Build the EAS development build (no Android SDK on the PC, Java 25), install it on both phones, check that `react-native-tcp-socket` (classic native module, RN 0.86 New Architecture compatibility UNVERIFIED) works, then the two-phone test and a security review.
 2. Phase 06 follow-up phone check (Add victim > Incident selector, Clear, "No incidents available") not explicitly reported.
 3. SDK 58 upgrade deferred. `npm ERESOLVE` (expo-router 58 wants expo-symbols ^58.0.4) is unresolved. Not needed while Expo Go supports 57. Recommend disabling Expo Go auto-update.
 4. Lint not run (no ESLint config).
@@ -162,7 +162,7 @@ npx expo start -c
 
 **Next work:**
 
-1. Finish Phase 08 (transport) only when the user says how (development build). Do not start Phase 09.
+1. Finish Phase 08: help the user make the EAS development build and test on two phones. Do not start Phase 09.
 2. After the transport exists, ask for the two-phone result. Also ask for the phone result of the Phase 06 follow-up (incident selector on Add victim); tick `docs/PHASE_CHECKLIST.md` only after he reports it.
 3. Later phases: NestJS + PostgreSQL.
 
