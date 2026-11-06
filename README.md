@@ -19,9 +19,9 @@ Expo SDK 57, React Native 0.86, TypeScript, Expo Router, npm. SQLite (`expo-sqli
 4. Start the server: `npx expo start -c`
 5. On your Android phone open **Expo Go** (same Wi-Fi as the PC) and scan the QR code.
 
-## Emergency Overview (Phase 09)
+## Dashboard (Phase 09)
 
-The first tab now shows the situation at a glance: victims by triage (Immediate, Urgent, Delayed, Missing, Deceased), incidents by status, supplies that are low or out of stock, the latest created or changed records, and the sync status. Everything is read from this phone's own database, so it works without internet. Tap a figure to open the matching list (a triage or status tile opens that list already filtered); tap a recent entry to open the record. It refreshes when you come back to it, and with **Refresh now**. Details and limits: `docs/DASHBOARD.md`.
+The first tab now shows the situation at a glance: three key figures (Active Incidents, High-Priority Victims, Low-Stock Items), alerts only when something needs attention, the three latest records and the sync status. Everything is read from this phone's own database, so it works without internet. Tap a figure to open its list; tap a recent entry to open the record. It refreshes when you come back to it. Details and limits: `docs/DASHBOARD.md`.
 
 Try it: open the first tab (Dashboard); add a victim with triage Urgent and look again: Urgent goes up by one. Tap Urgent: the Victims list opens with the Urgent filter. Add a supply with quantity 0: Out of stock goes up. The Synchronization card says "No sync has been done on this phone yet" until a real sync finished.
 

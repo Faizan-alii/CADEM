@@ -38,7 +38,7 @@ export type DashboardSummary = {
   sync: Section<SyncSummary>;
 };
 
-export const RECENT_LIMIT = 8;
+export const RECENT_LIMIT = 3;
 
 export function summarizeIncidents(counts: IncidentCounts): IncidentSummary {
   return { ...counts, active: counts.OPEN + counts.IN_PROGRESS };

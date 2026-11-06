@@ -2,18 +2,22 @@
 
 The Dashboard tab is now the **Emergency Overview**: a read-only summary of what the phone's own database holds, with every item leading to an existing screen. It needs no internet and has no timers.
 
-## Sections and their data
+## Layout (simplified after an HCI review)
 
-| Section | Shows | Source |
+The Dashboard is its own screen, the first tab (route `/`). The bottom bar was not changed. The first version had five cards, about 20 tiles, a Modules list that copied the bottom bar, a Refresh button and an offline banner; it was too much to read at a glance. It now shows, in this order:
+
+| Part | Shows | Opens |
 |---|---|---|
-| Header | "CADEM", "Emergency Overview", today's date, the note "Works offline", the local profile name and role (existing profile), Open profile, Lock app, "Updated <time>" and Refresh now | `useAuth` profile; the device clock for the date |
-| Victims and triage | All victims; one tile per triage category (Immediate, Urgent, Delayed, Missing, Deceased); "n need attention (Immediate, Urgent or Missing)" | existing `countVictimsByPriority` (one GROUP BY query) |
-| Incidents | All incidents; Open, In progress, Closed; "n active (Open and In progress)" | existing `countIncidentsByStatus` (one GROUP BY query) |
-| Emergency inventory | All supplies, Stock OK, Low stock, Out of stock | `countSupplyStock` (one aggregate query) |
-| Recent activity | The 8 newest created or updated incidents, victims and supplies | `listRecentRecords` (one UNION query) |
-| Synchronization | Last successful sync time, last attempt failed / in progress / did not finish, open conflicts | `getSyncSummary` over the Phase 08 tables `sync_history` and `sync_conflicts` |
+| Header | "Dashboard" and today's date | |
+| Alerts (only when true) | Immediate victims > 0, supplies out of stock > 0, a failed or unfinished sync or open conflicts | Victims, Inventory, Sync Center |
+| Key figures | Active Incidents (Open + In progress), High-Priority Victims (Immediate + Urgent), Low-Stock Items | Incidents, Victims, Inventory (unfiltered lists) |
+| Recent Activity | The 3 newest created or updated records, no victim names | The record's details |
+| Synchronization | One line: status and last successful sync time | Sync Center |
+| Account | Signed-in name, Open profile, Lock app | Profile |
 
-All new queries are in `src/data/dashboardRepository.ts`; the numbers are put together in `src/dashboard/summary.ts`; link targets are in `src/dashboard/links.ts`; the screen is `src/app/index.tsx` with small parts in `src/components/dashboard/`. There is no schema change and no new package.
+Detailed breakdowns (every triage category, every incident status, stock details) stay in the Victims, Incidents and Inventory tabs. A figure that cannot be read shows "Not available" instead of a number. If nothing has been recorded the screen says so. The refresh button was removed (the screen reloads when it comes into view); "Try again" appears only after a load error.
+
+Data comes from the same functions as before: `countVictimsByPriority`, `countIncidentsByStatus`, `countSupplyStock`, `listRecentRecords` (limit 3), `getSyncSummary`, put together in `src/dashboard/summary.ts`. Parts: `src/components/dashboard/DashboardParts.tsx` (MetricRow, AlertRow, RecentRow, SyncRow). No schema change, no new package.
 
 ## How the numbers are calculated
 
@@ -27,7 +31,7 @@ All new queries are in `src/data/dashboardRepository.ts`; the numbers are put to
 
 ## Refresh
 
-The screen reads again when it comes back into view (`useFocusEffect` bumps a reload counter, the same pattern as the list screens), so it is current after adding or editing a victim, incident or supply, or after a sync. "Refresh now" does the same by hand. An answer that arrives late for an older request is ignored. No polling, no background task.
+The screen reads again when it comes back into view (`useFocusEffect` bumps a reload counter, the same pattern as the list screens), so it is current after adding or editing a victim, incident or supply, or after a sync. An answer that arrives late for an older request is ignored. No polling, no background task.
 
 ## Navigation
 

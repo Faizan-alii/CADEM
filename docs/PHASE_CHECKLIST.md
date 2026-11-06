@@ -216,7 +216,7 @@ Still to do on the phone:
 
 Verified on the PC (see `docs/DASHBOARD.md`):
 - [x] Victim, incident and inventory figures come from SQLite aggregates; triage categories, incident statuses and the low-stock rule are the existing ones; empty database; no double counting
-- [x] Recent activity sorted by saved timestamps, limited to 8, no victim names, invalid timestamps left out
+- [x] Recent activity sorted by saved timestamps, limited to 3, no victim names, invalid timestamps left out
 - [x] Sync card only claims a recorded successful run; failed, running, stale and conflicts handled; pending changes not tracked and not shown
 - [x] The overview follows local changes and a completed sync import; one unreadable section does not break the others
 - [x] Links lead to existing screens; list screens read the filter parameters; no network code and no polling

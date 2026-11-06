@@ -1,58 +1,48 @@
-import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { StatusIndicator } from "@/components/StatusIndicator";
 import { colors, radius, sizing, spacing, typography } from "@/constants/theme";
 import type { RecentEntry } from "@/dashboard/summary";
 import { formatTime } from "@/victims/format";
 
-// Small building blocks of the Emergency Overview. Every pressable one opens a screen that already exists.
+// Small building blocks of the dashboard. Every pressable one opens a screen that already exists.
 
-export function DashboardCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-// A figure and its name. When `color` is given the border and the number use it; the name is always written, so the
-// meaning never depends on color alone.
-export function StatTile({
-  label,
-  value,
-  color,
-  onPress,
-  hint,
-}: {
-  label: string;
-  value: number;
-  color?: string;
-  onPress: () => void;
-  hint?: string;
-}) {
+// One key figure: the number, its name and a hint that it opens a list. `value` is null when the figure could not be
+// read; the tile then says so instead of showing a wrong number. `color` only marks a figure that needs attention; the
+// name is always written, so the meaning never depends on color alone.
+export function MetricRow({ label, value, color, onPress }: { label: string; value: number | null; color?: string; onPress: () => void }) {
+  const text = value === null ? "Not available" : String(value);
   return (
     <Pressable
       role="button"
-      aria-label={`${label}: ${value}. ${hint ?? "Open"}`}
+      aria-label={`${label}: ${value === null ? "not available" : value}. Open list`}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, color ? { borderColor: color, borderWidth: 3 } : null, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.metric, color ? { borderColor: color } : null, pressed && styles.pressed]}
     >
-      <Text style={[styles.tileValue, color ? { color } : null]}>{value}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
+      <Text style={[styles.metricValue, color ? { color } : null]}>{text}</Text>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={styles.chevron} aria-hidden>
+        ›
+      </Text>
     </Pressable>
   );
 }
 
-export function TileGrid({ children }: { children: ReactNode }) {
-  return <View style={styles.grid}>{children}</View>;
-}
-
-export function SectionProblem({ message }: { message: string }) {
-  return <StatusIndicator label={`This section could not be read. ${message}`} variant="alert" />;
+// A condition that needs attention now. Shown only when the data says so; it names the problem and where to go.
+export function AlertRow({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={`Alert: ${text}. ${action}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.alert, pressed && styles.pressed]}
+    >
+      <Text style={styles.alertText}>
+        <Text style={styles.alertTag}>ALERT  </Text>
+        {text}
+      </Text>
+      <Text style={styles.alertAction}>{action} ›</Text>
+    </Pressable>
+  );
 }
 
 const ACTION_WORDS = { added: "Added", updated: "Updated", changed: "Added or updated" } as const;
@@ -75,42 +65,73 @@ export function RecentRow({ entry, onPress }: { entry: RecentEntry; onPress: () 
   );
 }
 
+// A compact status line that opens the Sync Center.
+export function SyncRow({ headline, detail, alert, onPress }: { headline: string; detail: string; alert: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={`Synchronization: ${headline}. ${detail}. Open Sync Center`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.sync, alert && { borderColor: colors.red }, pressed && styles.pressed]}
+    >
+      <View style={styles.syncText}>
+        <Text style={styles.recentTitle}>{headline}</Text>
+        <Text style={styles.recentMeta}>{detail}</Text>
+      </View>
+      <Text style={styles.chevron} aria-hidden>
+        ›
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
+  metric: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.md,
+    minHeight: sizing.touchTarget,
     backgroundColor: colors.surface,
     borderWidth: sizing.border,
     borderColor: colors.border,
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  cardTitle: { ...typography.sectionTitle, color: colors.textPrimary },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  tile: {
-    flexGrow: 1,
-    flexBasis: "47%",
-    minHeight: sizing.touchTarget,
-    justifyContent: "center",
+  metricValue: { ...typography.sectionTitle, color: colors.textPrimary, fontWeight: "800", minWidth: 56 },
+  metricLabel: { ...typography.body, color: colors.textPrimary, flex: 1 },
+  chevron: { ...typography.sectionTitle, color: colors.textMuted },
+  alert: {
     gap: spacing.xs,
-    backgroundColor: colors.background,
-    borderWidth: sizing.border,
-    borderColor: colors.border,
+    minHeight: sizing.touchTarget,
+    backgroundColor: colors.surface,
+    borderWidth: 3,
+    borderColor: colors.red,
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  tileValue: { ...typography.sectionTitle, color: colors.textPrimary, fontWeight: "800" },
-  tileLabel: { ...typography.supporting, color: colors.textSecondary },
+  alertTag: { fontWeight: "800", color: colors.red },
+  alertText: { ...typography.body, color: colors.textPrimary },
+  alertAction: { ...typography.supporting, color: colors.yellow },
   pressed: { backgroundColor: colors.surfaceRaised, borderColor: colors.yellow },
   recent: {
     minHeight: sizing.touchTarget,
     justifyContent: "center",
     gap: spacing.xs,
-    backgroundColor: colors.background,
+    borderBottomWidth: sizing.border,
+    borderBottomColor: colors.border,
+    paddingVertical: spacing.sm,
+  },
+  recentTitle: { ...typography.body, color: colors.textPrimary, fontWeight: "700" },
+  recentMeta: { ...typography.meta, color: colors.textMuted },
+  sync: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: sizing.touchTarget,
+    backgroundColor: colors.surface,
     borderWidth: sizing.border,
     borderColor: colors.border,
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  recentTitle: { ...typography.body, color: colors.textPrimary, fontWeight: "700" },
-  recentMeta: { ...typography.meta, color: colors.textMuted },
+  syncText: { flex: 1, gap: spacing.xs },
 });

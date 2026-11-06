@@ -245,3 +245,7 @@ Built: aggregate queries (`countSupplyStock`, `listRecentRecords`, `getSyncSumma
 Tests actually run (PC): `tsc` (app and tests), `npm run test:db` (dashboard 10 steps; two-device 14, sync 19, tcp 3 and the rest unchanged and passing), Android bundle build. Mutation check: 10 deliberate breaks, all caught.
 
 Not done: the screen on a phone (layout, tile touch, filters opened from the tiles, back button), and refreshing the Graphify graph (it does not yet contain the dashboard files).
+
+## Phase 09 follow-up — Dashboard simplified (HCI review)
+
+Graphify graph and the existing screen were checked first. Finding: the Dashboard was already a separate tab; it was complicated by five cards, about 20 tiles, a Modules list duplicating the bottom bar, a Refresh button and an offline banner. Rebuilt `src/app/index.tsx` and `DashboardParts.tsx`: three key figures, alerts only when the data supports them, 3 recent records (`RECENT_LIMIT` 8 to 3), one sync row, profile and lock at the bottom. No navigation, schema or data-layer change. Checks run on the PC: `tsc` (app, tests), `npm run test:db` (all pass), Android bundle export. Not done: phone check of layout, readability and touch. Graphify graph not refreshed.
