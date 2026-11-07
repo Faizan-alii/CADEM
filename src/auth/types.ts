@@ -57,4 +57,8 @@ export type UnlockResult =
 export type BootstrapResult =
   | { kind: "needs-setup" }
   | { kind: "locked"; profile: RescuerProfile }
-  | { kind: "recovery" };
+  // reason: "missing" (no PIN data stored), "unreadable" (stored but damaged), "storage" (the secure store itself failed;
+  // detail is the system message, which never contains the PIN).
+  | { kind: "recovery"; reason: RecoveryReason; detail?: string };
+
+export type RecoveryReason = "missing" | "unreadable" | "storage";

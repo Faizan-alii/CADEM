@@ -1,8 +1,11 @@
+import { useRouter } from "expo-router";
 import { Tabs, TabList, TabSlot, TabTrigger } from "expo-router/ui";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { configureNotifications, onNotificationOpened } from "@/alerts/notifications";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { NavItem } from "@/components/NavItem";
 import { colors, sizing } from "@/constants/theme";
@@ -33,7 +36,7 @@ function AccessGate() {
     case "error":
       return <StorageErrorScreen onRetry={retry} />;
     case "recovery":
-      return <RecoveryScreen onRetry={retry} />;
+      return <RecoveryScreen onRetry={retry} reason={state.reason} detail={state.detail} />;
     case "needs-setup":
       return <SetupScreen />;
     case "locked":
@@ -47,6 +50,14 @@ function AccessGate() {
 // Uses Expo Router's headless tabs so the bar can follow the CADEM design system.
 function AppShell() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+
+  // Show notifications while the app is open, and open the Alerts screen when one is tapped. The shell only exists while
+  // the app is unlocked, so a tap on a locked phone first asks for the PIN.
+  useEffect(() => {
+    configureNotifications();
+    return onNotificationOpened(() => router.navigate("/alerts"));
+  }, [router]);
 
   return (
     <Tabs style={styles.root}>
@@ -70,6 +81,8 @@ function AppShell() {
         {/* Profile and Security are opened from the Dashboard, not from the bar, so their triggers are hidden. */}
         <TabTrigger name="profile" href="/profile" style={styles.hidden} />
         <TabTrigger name="security" href="/security" style={styles.hidden} />
+        <TabTrigger name="alerts" href="/alerts" style={styles.hidden} />
+        <TabTrigger name="reports" href="/reports" style={styles.hidden} />
       </TabList>
     </Tabs>
   );

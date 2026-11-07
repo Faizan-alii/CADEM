@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { refreshAlertsAndNotify } from "@/alerts/service";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/Button";
 import { AlertRow, MetricRow, RecentRow, SyncRow } from "@/components/dashboard/DashboardParts";
@@ -23,6 +24,7 @@ export default function Dashboard() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [activeAlerts, setActiveAlerts] = useState<number | null>(null);
   const latestRequest = useRef(0);
 
   // Read the numbers again every time this screen comes back into view (after adding or editing a record or after a
@@ -47,6 +49,21 @@ export default function Dashboard() {
       });
   }, [reload]);
 
+  // Look at the real records for alerts each time the dashboard is shown. The same condition never makes a second alert.
+  useEffect(() => {
+    let cancelled = false;
+    refreshAlertsAndNotify()
+      .then((result) => {
+        if (!cancelled) setActiveAlerts(result.active);
+      })
+      .catch(() => {
+        if (!cancelled) setActiveAlerts(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
+
   const stamp = () => String(Date.now());
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const openVictims = () => router.navigate(victimsHref(stamp()));
@@ -61,8 +78,6 @@ export default function Dashboard() {
   const syncView = sync ? describeSync(sync, formatTime) : null;
 
   const nothingRecorded = victims?.total === 0 && incidents?.total === 0 && inventory?.total === 0;
-  const hasAlert =
-    (victims?.IMMEDIATE ?? 0) > 0 || (inventory?.out ?? 0) > 0 || syncView?.tone === "alert";
 
   return (
     <Screen>
@@ -78,24 +93,12 @@ export default function Dashboard() {
 
       {summary ? (
         <>
-          {hasAlert ? (
-            <View style={styles.group}>
-              {victims && victims.IMMEDIATE > 0 ? (
-                <AlertRow
-                  text={`${victims.IMMEDIATE} ${victims.IMMEDIATE === 1 ? "victim is" : "victims are"} Immediate priority`}
-                  action="View victims"
-                  onPress={() => router.navigate(victimsHref(stamp(), "IMMEDIATE"))}
-                />
-              ) : null}
-              {inventory && inventory.out > 0 ? (
-                <AlertRow
-                  text={`${inventory.out} ${inventory.out === 1 ? "supply is" : "supplies are"} out of stock`}
-                  action="View inventory"
-                  onPress={openInventory}
-                />
-              ) : null}
-              {syncView?.tone === "alert" ? <AlertRow text={syncView.headline} action="Open Sync Center" onPress={openSync} /> : null}
-            </View>
+          {activeAlerts !== null && activeAlerts > 0 ? (
+            <AlertRow
+              text={`${activeAlerts} active ${activeAlerts === 1 ? "alert needs" : "alerts need"} attention`}
+              action="View alerts"
+              onPress={() => router.navigate("/alerts")}
+            />
           ) : null}
 
           <View style={styles.group}>
@@ -154,6 +157,8 @@ export default function Dashboard() {
           </Text>
         ) : null}
         <Button label="Open profile" variant="secondary" onPress={() => router.navigate("/profile")} />
+        <Button label="Alerts" variant="secondary" onPress={() => router.navigate("/alerts")} />
+        <Button label="Reports" variant="secondary" onPress={() => router.navigate("/reports")} />
         <Button label="Security and audit history" variant="secondary" onPress={() => router.navigate("/security")} />
         <Button label="Lock app" variant="secondary" onPress={lock} />
       </View>

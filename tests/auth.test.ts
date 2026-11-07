@@ -115,7 +115,13 @@ test("bootstrap: setup, locked, and recovery states", async () => {
   assert.equal((await w.restart().bootstrap()).kind, "locked");
   const broken: PinStore = { loadVerifier: async () => { throw new Error("bad"); }, saveVerifier: async () => {}, deleteVerifier: async () => {}, loadAttempts: async () => ({ failedAttempts: 0, lockedUntil: null }), saveAttempts: async () => {} };
   const recovery = createAuthService({ profiles: { get: async () => w.profile, create: async () => {}, update: async () => w.profile as RescuerProfile }, pins: broken, hasher: realHasher, now: () => 0, newId: () => "x" });
-  assert.deepEqual(await recovery.bootstrap(), { kind: "recovery" });
+  assert.deepEqual(await recovery.bootstrap(), { kind: "recovery", reason: "storage", detail: "bad" });
+  const damaged: PinStore = { ...broken, loadVerifier: async () => { throw new Error("Stored PIN data is unreadable."); } };
+  const unreadable = createAuthService({ profiles: { get: async () => w.profile, create: async () => {}, update: async () => w.profile as RescuerProfile }, pins: damaged, hasher: realHasher, now: () => 0, newId: () => "x" });
+  assert.deepEqual(await unreadable.bootstrap(), { kind: "recovery", reason: "unreadable" });
+  const empty: PinStore = { ...broken, loadVerifier: async () => null };
+  const missing = createAuthService({ profiles: { get: async () => w.profile, create: async () => {}, update: async () => w.profile as RescuerProfile }, pins: empty, hasher: realHasher, now: () => 0, newId: () => "x" });
+  assert.deepEqual(await missing.bootstrap(), { kind: "recovery", reason: "missing" });
 });
 
 test("unlock: wrong PIN, counting, delay, throttle, persisted across restart, reset", async () => {

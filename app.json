@@ -45,7 +45,8 @@
           "cameraPermission": "CADEM uses the camera only to scan the sync QR code shown by another CADEM phone.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

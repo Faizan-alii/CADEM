@@ -1,5 +1,6 @@
 import { withDatabase } from "./database";
 import { toDataError } from "./errors";
+import { type DateRange, rangeClause } from "./rangeClause";
 
 // Read-only summary queries for the Emergency Overview dashboard. They only count and list; nothing is written.
 // Incident and victim counts come from the existing countIncidentsByStatus / countVictimsByPriority.
@@ -17,14 +18,17 @@ export type StockCounts = {
 };
 
 // One query for all supplies. A missing or invalid quantity or minimum is counted as low/out, never as available.
-export async function countSupplyStock(): Promise<StockCounts> {
+// `range` (reports only) limits the count to supplies changed inside that date range; the dashboard passes nothing.
+export async function countSupplyStock(range: DateRange | null = null): Promise<StockCounts> {
   try {
+    const where = rangeClause(["updated_at"], range);
     const row = await withDatabase((db) =>
       db.getFirstAsync<{ total: number; low: number | null; out: number | null }>(
         `SELECT COUNT(*) AS total,
                 SUM(CASE WHEN quantity IS NULL OR min_stock IS NULL OR quantity <= min_stock THEN 1 ELSE 0 END) AS low,
                 SUM(CASE WHEN quantity IS NULL OR quantity <= 0 THEN 1 ELSE 0 END) AS out
-         FROM inventory_supplies`,
+         FROM inventory_supplies WHERE ${where.sql}`,
+        ...where.params,
       ),
     );
     const total = row?.total ?? 0;

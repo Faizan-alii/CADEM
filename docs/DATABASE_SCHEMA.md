@@ -125,3 +125,7 @@ SQLite cannot change a CHECK rule in place, so migration 4 rebuilds `victims_cas
 ## Version 5: audit_events (Phase 10)
 
 New table only; no existing table changed. Columns: `id` TEXT PK, `entity_type` (VICTIM|INCIDENT|SUPPLY), `entity_id`, `action` (CREATED, UPDATED, TRIAGE_CHANGED, STATUS_CHANGED, INCIDENT_LINK_CHANGED, QUANTITY_CHANGED), `changes_json` (1 to 2000 characters), `actor_id` (nullable), `device_id`, `origin` (LOCAL|IMPORTED), `created_at` (UTC ISO). No foreign keys on purpose: the history must outlive records. Indexes: `idx_audit_created`, `idx_audit_entity`. Triggers `audit_events_no_update` and `audit_events_no_delete` abort UPDATE and DELETE. Details: `docs/SECURITY_NOTES.md`.
+
+## Version 6: alert_states (Phase 13)
+
+New table only; no existing table changed. One row per EPISODE of an alert condition: `id`, `alert_key` (for example `VICTIM:<id>`, `SUPPLY:<id>:LOW`, `SYNC_RUN:<id>`), `alert_type`, `entity_type`, `entity_id`, `state` (ACTIVE, ACKNOWLEDGED, DISMISSED, RESOLVED), `detail` (non-personal, max 200), `created_at`, `acknowledged_at`, `dismissed_at`, `resolved_at`, `notified_at`. CHECK: `(state = 'RESOLVED') = (resolved_at IS NOT NULL)`. Unique partial index `uq_alert_open` on `alert_key` WHERE state <> 'RESOLVED' (one open episode per condition), index `idx_alert_state`. No foreign keys on purpose (history outlives records). Device-local, not synchronized. Details: `docs/ALERTS_REPORTS.md`.

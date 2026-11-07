@@ -5,6 +5,9 @@ import type { RescuerProfile } from "./types";
 export const TRIAGE_PRIORITIES = ["IMMEDIATE", "URGENT", "DELAYED", "MISSING", "DECEASED"] as const;
 export type TriagePriority = (typeof TRIAGE_PRIORITIES)[number];
 
+// The categories the Dashboard counts as "High priority" and the alerts react to. Nothing else raises a victim alert.
+export const HIGH_PRIORITY_TRIAGE = ["IMMEDIATE", "URGENT"] as const satisfies readonly TriagePriority[];
+
 export const VICTIM_STATUSES = ["REGISTERED", "IN_CARE", "TRANSFERRED", "CLOSED"] as const;
 export type VictimStatus = (typeof VICTIM_STATUSES)[number];
 
@@ -97,4 +100,10 @@ export const SUPPLY_LIMITS = { nameMax: 80, unitMax: 20, quantityMax: 1_000_000 
 // The one low-stock rule, used by the list and the details screen: at or below the minimum.
 export function isLowStock(supply: Pick<Supply, "quantity" | "minStock">): boolean {
   return supply.quantity <= supply.minStock;
+}
+
+// OUT: nothing left. LOW: some left but at or below the minimum (isLowStock). OK: above the minimum.
+export function stockStatus(supply: Pick<Supply, "quantity" | "minStock">): "OK" | "LOW" | "OUT" {
+  if (supply.quantity <= 0) return "OUT";
+  return isLowStock(supply) ? "LOW" : "OK";
 }

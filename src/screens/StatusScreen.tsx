@@ -29,7 +29,13 @@ export function StorageErrorScreen({ onRetry }: { onRetry: () => void }) {
 
 // Shown when a profile exists but its PIN data is missing or unreadable.
 // There is no bypass: the app stays locked.
-export function RecoveryScreen({ onRetry }: { onRetry: () => void }) {
+const REASON_TEXT = {
+  missing: "No PIN data is stored for this profile.",
+  unreadable: "PIN data is stored but is damaged.",
+  storage: "The phone's secure storage could not be read.",
+} as const;
+
+export function RecoveryScreen({ onRetry, reason, detail }: { onRetry: () => void; reason?: keyof typeof REASON_TEXT; detail?: string }) {
   return (
     <Screen standalone>
       <ScreenHeading
@@ -38,6 +44,12 @@ export function RecoveryScreen({ onRetry }: { onRetry: () => void }) {
         description="A profile exists on this device, but its PIN data cannot be read. The app stays locked to protect it."
       />
       <StatusIndicator label="Cannot verify your PIN" variant="alert" />
+      {reason ? (
+        <Text style={styles.text}>
+          Cause: {REASON_TEXT[reason]}
+          {detail ? ` (${detail})` : ""}
+        </Text>
+      ) : null}
       <Text style={styles.text}>
         First try again. If it keeps failing, the profile can only be reset by clearing CADEM data in Android settings
         (for a development build this means clearing the Expo Go app storage). That deletes the local profile.

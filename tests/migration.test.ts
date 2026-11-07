@@ -74,6 +74,9 @@ if (PHASE === "migrate-v3") {
     // Migration 5 (audit trail) only adds an empty, append-only table; the old victims got no invented history.
     assert.equal(inspect<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events")[0].n, 0);
     assert.equal(inspect("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'audit_events_no_%'").length, 2);
+    // Migration 6 (alerts) also only adds an empty table with its one-open-episode index; no alert is invented for old records.
+    assert.equal(inspect<{ n: number }>("SELECT COUNT(*) AS n FROM alert_states")[0].n, 0);
+    assert.equal(inspect("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'uq_alert_open'").length, 1);
     for (let i = 0; i < before.length; i += 1) {
       assert.deepEqual({ ...after[i], area: undefined }, { ...before[i], area: undefined }, `victim ${String(before[i].id)} is unchanged`);
       assert.strictEqual(after[i].area, null, "existing victims have no area");

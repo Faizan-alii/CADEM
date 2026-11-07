@@ -248,3 +248,25 @@ Still to do on the phone:
 - [ ] Change a supply quantity and an incident status: events appear
 - [ ] After a real sync (Phase 08 test) the history shows "Synchronization completed"
 - [ ] Both phones need this code (schema 5) before the two-phone sync test
+
+## Phase 13 — Emergency alerts and operational reports
+
+Verified on the PC (see `docs/ALERTS_REPORTS.md`):
+- [x] High-priority victims (Immediate, Urgent) raise alerts; other triage does not; no names in alerts
+- [x] Low and out of stock follow the existing rule; a supply above its minimum raises nothing
+- [x] Failed, unfinished and conflict alerts; a successful or running sync raises nothing; a later success resolves the failures
+- [x] Reopening / refreshing many times, even at the same moment, makes no duplicate alert; a returning condition starts a new alert; history is kept
+- [x] Acknowledge and dismiss change only the alert (victim and supply unchanged)
+- [x] Notification text has only counts; each alert is announced once
+- [x] Reports: empty database, correct counts, date ranges (end day included, invalid dates refused), no personal text, large data cap
+- [x] CSV: quoting, line breaks, unicode, formula-injection protection, database unchanged
+- [x] PDF source (HTML): escaping, title, dates, counts, row limit, landscape for wide tables
+- [x] `tsc`, `npm run test:db`, Android bundle; 17 of 17 mutations caught
+
+Still to do on the phone (needs a build that contains expo-print, expo-sharing and expo-notifications):
+- [ ] Dashboard > Alerts opens; add an Urgent victim, reopen: one alert; Acknowledge and Dismiss work and the victim is unchanged
+- [ ] Add a supply with quantity below its minimum and one with 0: low and out-of-stock alerts; refill: they move to History
+- [ ] Turn on notifications: the explanation appears, then Android asks; deny once and check it does not ask again
+- [ ] With notifications on, add a new Immediate victim and go to the Dashboard: ONE short notification without names; tap it: the Alerts screen opens
+- [ ] Reports: choose each report, Preview, then Export CSV and share it (open in a spreadsheet); Export PDF and open it
+- [ ] Check the PDF: title, dates, counts, table not cut off, several pages for a long report

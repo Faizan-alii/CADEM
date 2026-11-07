@@ -20,13 +20,13 @@ import { pinStore } from "../security/pinStore";
 import { settingsStore } from "../security/settingsStore";
 import { type AuthService, createAuthService } from "./authService";
 import { isLockTimeout, shouldLockOnReturn } from "./lockPolicy";
-import type { AttemptState, UnlockResult } from "./types";
+import type { AttemptState, RecoveryReason, UnlockResult } from "./types";
 
 export type AuthState =
   | { status: "loading" }
   | { status: "error" }
   | { status: "needs-setup" }
-  | { status: "recovery" }
+  | { status: "recovery"; reason?: RecoveryReason; detail?: string }
   | { status: "locked"; profile: RescuerProfile }
   | { status: "unlocked"; profile: RescuerProfile };
 
@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((result) => {
         if (cancelled) return;
         if (result.kind === "needs-setup") setState({ status: "needs-setup" });
-        else if (result.kind === "recovery") setState({ status: "recovery" });
+        else if (result.kind === "recovery") setState({ status: "recovery", reason: result.reason, detail: result.detail });
         else setState({ status: "locked", profile: result.profile });
       })
       .catch(() => {
@@ -133,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             current.status === "locked" ? { status: "unlocked", profile: current.profile } : current,
           );
         } else if (result.reason === "missing-verifier") {
-          setState({ status: "recovery" });
+          setState({ status: "recovery", reason: "missing" });
         }
         return result;
       },

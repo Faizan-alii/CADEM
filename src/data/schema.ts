@@ -191,6 +191,31 @@ BEGIN SELECT RAISE(ABORT, 'audit events cannot be changed'); END;
 CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events
 BEGIN SELECT RAISE(ABORT, 'audit events cannot be deleted'); END;`,
   },
+  {
+    description: "Phase 13: alert states (new table only)",
+    sql: `-- Migration 6. Alerts themselves are NOT stored: they are worked out from the records each time. This table only remembers
+-- what the user did with an alert (acknowledged, dismissed) and when a condition ended, so the same condition is not
+-- announced again and the history stays. One row per EPISODE of a condition. entity_id has no foreign key on purpose:
+-- the history must outlive the record. Device-local; it is not part of synchronization.
+CREATE TABLE alert_states (
+  id TEXT PRIMARY KEY CHECK (length(id) > 0),
+  alert_key TEXT NOT NULL CHECK (length(alert_key) > 0),
+  alert_type TEXT NOT NULL CHECK (alert_type IN ('VICTIM_HIGH_PRIORITY', 'LOW_STOCK', 'OUT_OF_STOCK', 'SYNC_FAILED', 'SYNC_UNFINISHED', 'SYNC_CONFLICT')),
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('VICTIM', 'SUPPLY', 'SYNC_RUN', 'SYNC_CONFLICT')),
+  entity_id TEXT NOT NULL CHECK (length(entity_id) > 0),
+  state TEXT NOT NULL CHECK (state IN ('ACTIVE', 'ACKNOWLEDGED', 'DISMISSED', 'RESOLVED')),
+  detail TEXT CHECK (detail IS NULL OR length(detail) <= 200),
+  created_at TEXT NOT NULL CHECK (created_at GLOB '????-??-??T??:??:??.???Z'),
+  acknowledged_at TEXT CHECK (acknowledged_at IS NULL OR acknowledged_at GLOB '????-??-??T??:??:??.???Z'),
+  dismissed_at TEXT CHECK (dismissed_at IS NULL OR dismissed_at GLOB '????-??-??T??:??:??.???Z'),
+  resolved_at TEXT CHECK (resolved_at IS NULL OR resolved_at GLOB '????-??-??T??:??:??.???Z'),
+  notified_at TEXT CHECK (notified_at IS NULL OR notified_at GLOB '????-??-??T??:??:??.???Z'),
+  CHECK ((state = 'RESOLVED') = (resolved_at IS NOT NULL))
+);
+-- At most ONE open episode per condition: this is what stops duplicates, even if two refreshes ran at once.
+CREATE UNIQUE INDEX uq_alert_open ON alert_states (alert_key) WHERE state <> 'RESOLVED';
+CREATE INDEX idx_alert_state ON alert_states (state, created_at);`,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

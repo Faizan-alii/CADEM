@@ -106,9 +106,11 @@ export function createAuthService(deps: AuthServiceDeps) {
       if (profile === null) return { kind: "needs-setup" };
       try {
         const verifier = await deps.pins.loadVerifier();
-        return verifier === null ? { kind: "recovery" } : { kind: "locked", profile };
-      } catch {
-        return { kind: "recovery" };
+        return verifier === null ? { kind: "recovery", reason: "missing" } : { kind: "locked", profile };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (message === "Stored PIN data is unreadable.") return { kind: "recovery", reason: "unreadable" };
+        return { kind: "recovery", reason: "storage", detail: message.slice(0, 160) };
       }
     },
 

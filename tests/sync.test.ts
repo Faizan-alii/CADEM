@@ -79,7 +79,7 @@ test("the database is at version 3 and this device gets one stable sync id", asy
   const now = new Date().toISOString();
   await profileRepository.create({ id: B_RESCUER, displayName: "Receiver Medic", role: null, createdAt: now, updatedAt: now });
   assert.equal((await getDatabaseStatus()).schemaVersion, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 5);
+  assert.equal(SCHEMA_VERSION, 6);
   const first = await getOrCreateDeviceId();
   assert.equal(await getOrCreateDeviceId(), first, "the device id never changes");
   assert.ok(first.length >= 8);

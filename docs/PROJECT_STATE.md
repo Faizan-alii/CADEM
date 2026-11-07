@@ -111,3 +111,7 @@ The Dashboard tab (`src/app/index.tsx`) is the Emergency Overview: victims by tr
 ## Phase 10: Security, offline authentication, audit trail (built, PC-tested)
 
 Schema version 5 (`audit_events`). Auto-lock setting (secure store), Security screen (`/security`), Audit history (`/security/audit`), audit events written transactionally by the victim, incident and inventory repositories. Audit events are NOT part of the sync protocol (limitation). Biometric unlock not built. See `docs/SECURITY_NOTES.md`. Phone check pending. Phase 08 still INCOMPLETE (two-phone test).
+
+## Phase 13: Emergency Alerts and Operational Reports (built, PC-tested)
+
+Schema version 6 (`alert_states`). New packages: expo-print, expo-sharing, expo-notifications (SDK-matched, no SDK upgrade). Alerts (high-priority victim, low / out of stock, sync failed / unfinished / conflict) with episode-based de-duplication, acknowledge / dismiss / resolved history, optional local Android notifications (only while the app is open). Reports (incident, victim and triage, inventory, synchronization, audit) with date ranges, preview, CSV and PDF export through the share sheet. See `docs/ALERTS_REPORTS.md`. NOT tested on a phone: screens, notifications, PDF creation and sharing. A new development build is needed for the dev build to contain the new native modules. Phase 08 still INCOMPLETE (two-phone test). Phases 11 and 12 as named in the brief do not exist as separate phases.
