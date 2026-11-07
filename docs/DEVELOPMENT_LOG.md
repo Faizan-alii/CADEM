@@ -263,3 +263,11 @@ Graphify and the existing alert, sync, inventory and audit code were checked fir
 Built: migration 6 (`alert_states`, one open episode per condition); `alertRepository.ts` (conditions from real records, `refreshAlerts`, acknowledge, dismiss, notification bookkeeping, listing); `alerts/{describe,notifications,service}.ts`; `security/alertPrefsStore.ts`; `rangeClause.ts`, `reportRepository.ts`; `reports/{build,dateRange,csv,html,fileName,exportFile}.ts`; screens `/alerts` and `/reports`; the Dashboard now shows one "active alerts" row instead of its three ad-hoc rows; `HIGH_PRIORITY_TRIAGE` and `stockStatus` in `models.ts`; `countSupplyStock` accepts an optional date range.
 
 Tests actually run (PC): `tsc` app and tests; `npm run test:db` all pass (new: alerts 13 + restart 2, reports 14; migration test extended); Android bundle export; mutation check 17 of 17 caught. Not done: any phone check (screens, notification permission and tap, creating and sharing a PDF, PDF layout), a new development build, Graphify refresh of the docs.
+
+## Phase 14 — HCI review, navigation, Backup & Restore
+
+Reviewed the navigation, theme, Button, TextField, Screen and dialogs. Navigation cause: text-only 13 sp labels that could shrink, only the system inset as bottom padding. Fixed: `NavItem` with Ionicons icon, 14 sp label, 72 dp item; `navBottomGap` 8 dp added to the inset. Decisions approved by the user before coding: expo-document-picker (choose a backup file), @expo/vector-icons (nav icons), password encryption.
+
+Built: `src/backup/format.ts` (file format, encryption, validation), `src/data/backupRepository.ts` (read tables, restore in one transaction), `createRestoreSafetyCopy` in `database.ts`, `src/backup/files.ts` (file, share, picker), `src/app/backup.tsx`, a link on the Security screen, `tests/backup.test.ts`. Restore is full replacement; phone identity, owner and PIN are never touched; sync agreements are cleared.
+
+Tests run (PC): `tsc` app and tests, `npm run test:db` (4 runs, all pass, backup 13), Android bundle export. A timing race in an existing alerts test was fixed. Not done: any phone check, mutation check of the backup code, Graphify refresh.

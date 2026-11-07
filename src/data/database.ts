@@ -122,9 +122,19 @@ export const BACKUP_DATABASE_NAME = "cadem-before-sync.db";
 // Copies the whole live database into a second SQLite file (replacing the previous safety copy) with
 // SQLite's own backup function. Called before a sync import changes anything. If it fails, the sync is not started.
 export async function createDatabaseBackup(): Promise<void> {
+  return copyDatabaseTo(BACKUP_DATABASE_NAME);
+}
+
+// The copy kept before a backup is restored, so the data the phone had can still be recovered if anything looks wrong.
+export const RESTORE_SAFETY_DATABASE_NAME = "cadem-before-restore.db";
+export async function createRestoreSafetyCopy(): Promise<void> {
+  return copyDatabaseTo(RESTORE_SAFETY_DATABASE_NAME);
+}
+
+async function copyDatabaseTo(name: string): Promise<void> {
   try {
     await withDatabase(async (db) => {
-      const target = await SQLite.openDatabaseAsync(BACKUP_DATABASE_NAME);
+      const target = await SQLite.openDatabaseAsync(name);
       try {
         await SQLite.backupDatabaseAsync({ sourceDatabase: db, destDatabase: target });
       } finally {

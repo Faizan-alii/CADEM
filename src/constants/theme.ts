@@ -60,6 +60,10 @@ export const radius = {
 export const sizing = {
   // Minimum touch target for frequently used controls.
   touchTarget: 64,
+  // Height of one bottom-navigation item (icon + label), above the system-bar padding.
+  navItem: 72,
+  // Extra space between the navigation items and the Android system navigation area.
+  navBottomGap: 8,
   // Thickness of the selected-item bar and focus borders.
   indicator: 4,
   border: 2,
@@ -72,5 +76,5 @@ export const typography = {
   supporting: { fontSize: 16, lineHeight: 24, fontWeight: "400" },
   buttonLabel: { fontSize: 18, lineHeight: 24, fontWeight: "700" },
   meta: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  navLabel: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  navLabel: { fontSize: 14, lineHeight: 18, fontWeight: "600" },
 } as const satisfies Record<string, TextStyle>;

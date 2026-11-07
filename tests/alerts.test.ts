@@ -182,6 +182,7 @@ if (PHASE === "all") {
     const ok = await startSyncRun(peer);
     await finishSyncRun(ok, "SYNCED", null, ZERO);
     assert.equal((await refreshAlerts()).created.filter((c) => c.type.startsWith("SYNC")).length, 0, "a successful run raises nothing");
+    await wait(5); // two runs never start in the same millisecond in real use; the test must not either
     const running = await startSyncRun(peer); // still running, started just now
     assert.equal((await refreshAlerts()).created.filter((c) => c.type.startsWith("SYNC")).length, 0, "a running sync is not a failure");
 

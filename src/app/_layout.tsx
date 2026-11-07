@@ -62,27 +62,28 @@ function AppShell() {
   return (
     <Tabs style={styles.root}>
       <TabSlot />
-      <TabList style={[styles.bar, { paddingBottom: insets.bottom }]}>
+      <TabList style={[styles.bar, { paddingBottom: insets.bottom + sizing.navBottomGap }]}>
         <TabTrigger name="index" href="/" asChild>
-          <NavItem label="Dashboard" />
+          <NavItem label="Dashboard" icon="home-outline" />
         </TabTrigger>
         <TabTrigger name="victims" href="/victims" asChild>
-          <NavItem label="Victims" />
+          <NavItem label="Victims" icon="people-outline" />
         </TabTrigger>
         <TabTrigger name="incidents" href="/incidents" asChild>
-          <NavItem label="Incidents" />
+          <NavItem label="Incidents" icon="flag-outline" />
         </TabTrigger>
         <TabTrigger name="inventory" href="/inventory" asChild>
-          <NavItem label="Inventory" />
+          <NavItem label="Inventory" icon="cube-outline" />
         </TabTrigger>
         <TabTrigger name="sync" href="/sync" asChild>
-          <NavItem label="Sync" accessibilityLabel="Sync Center" />
+          <NavItem label="Sync" icon="sync-outline" accessibilityLabel="Sync Center" />
         </TabTrigger>
         {/* Profile and Security are opened from the Dashboard, not from the bar, so their triggers are hidden. */}
         <TabTrigger name="profile" href="/profile" style={styles.hidden} />
         <TabTrigger name="security" href="/security" style={styles.hidden} />
         <TabTrigger name="alerts" href="/alerts" style={styles.hidden} />
         <TabTrigger name="reports" href="/reports" style={styles.hidden} />
+        <TabTrigger name="backup" href="/backup" style={styles.hidden} />
       </TabList>
     </Tabs>
   );

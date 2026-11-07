@@ -270,3 +270,20 @@ Still to do on the phone (needs a build that contains expo-print, expo-sharing a
 - [ ] With notifications on, add a new Immediate victim and go to the Dashboard: ONE short notification without names; tap it: the Alerts screen opens
 - [ ] Reports: choose each report, Preview, then Export CSV and share it (open in a spreadsheet); Export PDF and open it
 - [ ] Check the PDF: title, dates, counts, table not cut off, several pages for a long report
+
+## Phase 14 — HCI review, navigation and Backup & Restore
+
+Verified on the PC (see `docs/HCI_BACKUP.md`):
+- [x] Backup file: encryption round trip, wrong password, changed or cut file, bad header, unsupported version, malformed payload all refused
+- [x] Backup contains only the listed tables; no PIN, device identity, sync links or QR secrets
+- [x] Restore replaces the records, keeps the owner and the device identity, clears sync agreements, keeps the audit history append-only
+- [x] Failed restore (bad value, missing parent, unknown field, failed safety copy) leaves the data identical
+- [x] Foreign keys and quick_check pass after restore; 3,000-victim backup works
+- [x] `tsc`, `npm run test:db`, Android bundle
+
+Still to do on the phone:
+- [ ] Bottom bar: the five items are easy to tap, labels clear of the Android system buttons (3-button and gesture navigation), selected item obvious
+- [ ] With a large Android font size the labels are not cut off
+- [ ] Security > Backup & Restore opens; create a backup with a password; the share sheet opens and the file can be saved
+- [ ] Restore: choose the file, wrong password is refused, right password shows the counts, confirm, records are back
+- [ ] Time to create a backup on the phone (10,000 password rounds) is acceptable

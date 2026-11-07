@@ -80,6 +80,10 @@ export default function Security() {
       <Text style={styles.text}>See who changed a victim, incident or supply, what changed, and when.</Text>
       <Button label="Open audit history" onPress={() => router.navigate("/security/audit")} />
 
+      <SectionHeading title="Backup & Restore" />
+      <Text style={styles.text}>Save your records to a password-protected file, or put a saved backup back on this phone.</Text>
+      <Button label="Open Backup & Restore" onPress={() => router.navigate("/backup")} />
+
       <SectionHeading title="This device" />
       <View style={styles.card}>
         <Text style={styles.label}>Device ID (short)</Text>
