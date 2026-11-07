@@ -1,3 +1,4 @@
+import { recordChange, recordCreated } from "./auditRepository";
 import { withDatabase, withTransaction } from "./database";
 import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
@@ -61,8 +62,8 @@ export async function createIncident(input: NewIncident): Promise<Incident> {
     const reportedBy = requireId(input.reportedBy, "Reporting rescuer");
     const id = newId();
     const now = nowUtc();
-    await withDatabase((db) =>
-      db.runAsync(
+    await withTransaction(async (db) => {
+      await db.runAsync(
         `INSERT INTO emergency_incidents (${COLUMNS}) VALUES (?, ?, ?, 'OPEN', ?, ?, ?, NULL)`,
         id,
         title,
@@ -70,8 +71,9 @@ export async function createIncident(input: NewIncident): Promise<Incident> {
         reportedBy,
         now,
         now,
-      ),
-    );
+      );
+      await recordCreated(db, "INCIDENT", id, { status: "OPEN" });
+    });
     return { id, title, description, status: "OPEN", reportedBy, createdAt: now, updatedAt: now, closedAt: null };
   } catch (error) {
     throw toDataError(error);
@@ -179,6 +181,13 @@ export async function updateIncident(id: string, changes: IncidentChanges): Prom
         closedAt,
         now,
         id,
+      );
+      await recordChange(
+        db,
+        "INCIDENT",
+        id,
+        { title: current.title, description: current.description, status: current.status },
+        { title, description, status },
       );
       return { ...current, title, description, status, closedAt, updatedAt: now };
     });

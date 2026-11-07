@@ -67,8 +67,9 @@ function AppShell() {
         <TabTrigger name="sync" href="/sync" asChild>
           <NavItem label="Sync" accessibilityLabel="Sync Center" />
         </TabTrigger>
-        {/* Profile is opened from the Dashboard, not from the bar, so its trigger is hidden. */}
+        {/* Profile and Security are opened from the Dashboard, not from the bar, so their triggers are hidden. */}
         <TabTrigger name="profile" href="/profile" style={styles.hidden} />
+        <TabTrigger name="security" href="/security" style={styles.hidden} />
       </TabList>
     </Tabs>
   );

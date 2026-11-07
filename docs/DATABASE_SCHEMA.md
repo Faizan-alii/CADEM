@@ -121,3 +121,7 @@ SQLite cannot change a CHECK rule in place, so migration 4 rebuilds `victims_cas
 - New CHECK: a MISSING record is never `IN_CARE` or `TRANSFERRED` (the DECEASED / IN_CARE rule stays).
 - New nullable column `area` (optional text, 1 to 80 characters after trimming; where the person was found or last seen). Existing victims get NULL.
 - Checked by tests: a version 3 database with victims of every triage priority and an incident link is upgraded; every victim and link is unchanged, `area` is NULL, both indexes exist, no temporary table is left, the foreign key check is clean, and the new rules work.
+
+## Version 5: audit_events (Phase 10)
+
+New table only; no existing table changed. Columns: `id` TEXT PK, `entity_type` (VICTIM|INCIDENT|SUPPLY), `entity_id`, `action` (CREATED, UPDATED, TRIAGE_CHANGED, STATUS_CHANGED, INCIDENT_LINK_CHANGED, QUANTITY_CHANGED), `changes_json` (1 to 2000 characters), `actor_id` (nullable), `device_id`, `origin` (LOCAL|IMPORTED), `created_at` (UTC ISO). No foreign keys on purpose: the history must outlive records. Indexes: `idx_audit_created`, `idx_audit_entity`. Triggers `audit_events_no_update` and `audit_events_no_delete` abort UPDATE and DELETE. Details: `docs/SECURITY_NOTES.md`.

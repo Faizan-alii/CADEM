@@ -228,3 +228,23 @@ Still to do on the phone:
 - [ ] Tap Urgent: the Victims list opens filtered. Tap an incident status tile: the Incidents list opens filtered. Tap a recent entry: its details open. Use the Android back button
 - [ ] Airplane mode: the dashboard still loads
 - [ ] Sync card after a real two-phone sync (Phase 08 test) shows the last successful sync time
+
+## Phase 10 — Security, offline authentication and audit trail
+
+Verified on the PC:
+- [x] Existing PIN lock reused; credentials are not stored in plain text (existing auth tests); no PIN or credential in audit events
+- [x] Auto-lock timing, damaged setting falls back to the strictest, clock going backwards locks
+- [x] Audit events for victim, incident and supply create, update, triage, status, link and quantity changes, with old and new values where allowed
+- [x] A failed change (or a failed audit write) leaves neither the change nor an event; no-op updates write nothing
+- [x] Append-only triggers; history survives a restart in a new process; migration keeps records and adds an empty table
+- [x] Imported events keep their identity and are not duplicated (function only, not connected to sync)
+- [x] `tsc`, `npm run test:db`, Android bundle; 11 of 11 mutations caught
+
+Still to do on the phone:
+- [ ] Dashboard > Security and audit history opens the Security screen; Profile > Open Security works
+- [ ] Change PIN works from Security (a wrong current PIN is refused)
+- [ ] Auto-lock: Immediately locks at once; After 1 minute does not lock after 10 seconds away but locks after 1 minute; a longer choice asks for confirmation
+- [ ] Change a victim's triage, then open Audit history: the event shows Urgent to Immediate, This device, your name and the time
+- [ ] Change a supply quantity and an incident status: events appear
+- [ ] After a real sync (Phase 08 test) the history shows "Synchronization completed"
+- [ ] Both phones need this code (schema 5) before the two-phone sync test

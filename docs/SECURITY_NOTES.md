@@ -41,3 +41,30 @@ Sync messages are encrypted and authenticated with a key derived from a one-time
 ## Not verified yet
 
 The unlock time with 1,500 iterations on the phone (expected about 1.5 to 2.5 seconds, estimated from the developer's report), SQLite and SecureStore behavior on the phone, and keyboard behavior on Android were not tested in the assistant sandbox.
+
+## Phase 10: offline authentication, security settings and audit trail
+
+### Offline authentication (unchanged core, one addition)
+CADEM already had a local 6-digit PIN lock; it was reused, no second login was built. PBKDF2-SHA256 with a random salt, verifier and attempt counter in expo-secure-store (never in SQLite), waiting time after 5 wrong PINs (30 s up to 15 min, never a permanent lock), PIN change needs the current PIN, a restart always asks for the PIN. Nothing needs the internet. **Added:** an auto-lock setting (Immediately, After 1, 5 or 15 minutes; default Immediately). It is kept in secure store (`cadem.security.settings.v1`); missing, damaged or unknown data means "Immediately". With a longer setting the app locks on return if it was away that long (the phone clock going backwards also locks). Choosing a longer time asks for confirmation. The PIN lock itself cannot be switched off.
+
+### Security screen
+Dashboard > Security and audit history (route `/security`, a hidden tab like Profile): PIN lock status, auto-lock, Change PIN (moved here from Profile; Profile now links to it), link to the audit history, short device id, and a plain list of what the protection does not do. No biometric unlock: it needs a new package (expo-local-authentication) and was not required.
+
+### Audit trail (migration 5, table `audit_events`)
+One row per important change: `id` (UUID), `entity_type` (VICTIM, INCIDENT, SUPPLY), `entity_id`, `action`, `changes_json`, `actor_id`, `device_id`, `origin` (LOCAL or IMPORTED), `created_at`.
+- **Recorded:** victim created, details updated, triage changed, status changed, incident link changed (linking from the incident screen uses the same function); incident created, details updated, status changed; supply created, details updated, quantity changed. Deletion is not a feature, so it is not recorded.
+- **What is stored:** old and new value only for triage, status, incident link and stock quantities. For names, notes, area, age, titles, descriptions, supply names and units only "this field was edited". No PIN or credential ever enters this table.
+- **Same transaction:** the event is written in the transaction of the change. If either fails, both are rolled back (tested by making the audit insert fail). An update that changes nothing writes no event.
+- **Actor:** the unlocked profile; when no one is unlocked the actor is empty and shown as such. **Device:** this phone's sync device id.
+- **Append-only:** triggers refuse UPDATE and DELETE on the table, and no screen offers either. Nothing is deleted automatically (no retention rule yet; the history only grows).
+- **NOT tamper-proof:** someone with direct access to the database file (rooted phone, backup) can drop the triggers or edit the file. No signatures or hash chain exist.
+- **History screen** (`/security/audit`): newest 100, audit events plus the Phase 08 tables as they are: finished sync runs (`sync_history`) and detected conflicts (`sync_conflicts`, shown with their current status; the time a conflict was resolved is not recorded). Read-only.
+
+### Synchronization status
+Audit events do **not** travel in the sync protocol yet. Each phone shows its own events. Changes that arrive by sync are recorded as sync runs and counts, not as per-field audit events, and they are not recorded as local actions. `importAuditEvents()` exists and is tested (keeps the original id, device, actor and time, marks the event IMPORTED, skips an id that is already present, rejects invalid events), but nothing calls it. Smallest compatible change later: a fifth record type AUDIT in the manifest and batches (events are immutable, so no baseline or conflict logic is needed), a protocol version bump and the existing SHA-256 batch checks.
+
+### Recovery and other limits
+- There is still no safe PIN reset without a backend: the only reset is clearing the app's storage, which deletes all data. No recovery path exposes data or deletes it silently.
+- The database file is not encrypted. The PIN is a casual-access barrier; PBKDF2 uses 1,500 iterations (phone speed, see policy.ts).
+- Auto-lock timing uses the phone clock. While the app is in the background with a longer timeout, the app switcher may show its last screen.
+- Not verified on a phone: the Security and Audit screens, the AppState lock behaviour, the confirmation dialog.

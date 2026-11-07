@@ -1,3 +1,4 @@
+import { recordChange, recordCreated } from "./auditRepository";
 import { withDatabase, withTransaction } from "./database";
 import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
@@ -48,8 +49,8 @@ export async function createSupply(input: NewSupply): Promise<Supply> {
       updatedBy: input.updatedBy ?? null,
       updatedAt: nowUtc(),
     };
-    await withDatabase((db) =>
-      db.runAsync(
+    await withTransaction(async (db) => {
+      await db.runAsync(
         `INSERT INTO inventory_supplies (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         supply.id,
         supply.name,
@@ -58,8 +59,9 @@ export async function createSupply(input: NewSupply): Promise<Supply> {
         supply.minStock,
         supply.updatedBy,
         supply.updatedAt,
-      ),
-    );
+      );
+      await recordCreated(db, "SUPPLY", supply.id, { quantity: supply.quantity, min_stock: supply.minStock });
+    });
     return supply;
   } catch (error) {
     throw toDataError(error);
@@ -131,6 +133,13 @@ export async function updateSupply(id: string, changes: SupplyChanges): Promise<
         next.updatedBy,
         next.updatedAt,
         id,
+      );
+      await recordChange(
+        db,
+        "SUPPLY",
+        id,
+        { name: current.name, unit: current.unit, quantity: current.quantity, min_stock: current.minStock },
+        { name: next.name, unit: next.unit, quantity: next.quantity, min_stock: next.minStock },
       );
       return next;
     });

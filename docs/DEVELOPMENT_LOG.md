@@ -249,3 +249,9 @@ Not done: the screen on a phone (layout, tile touch, filters opened from the til
 ## Phase 09 follow-up — Dashboard simplified (HCI review)
 
 Graphify graph and the existing screen were checked first. Finding: the Dashboard was already a separate tab; it was complicated by five cards, about 20 tiles, a Modules list duplicating the bottom bar, a Refresh button and an offline banner. Rebuilt `src/app/index.tsx` and `DashboardParts.tsx`: three key figures, alerts only when the data supports them, 3 recent records (`RECENT_LIMIT` 8 to 3), one sync row, profile and lock at the bottom. No navigation, schema or data-layer change. Checks run on the PC: `tsc` (app, tests), `npm run test:db` (all pass), Android bundle export. Not done: phone check of layout, readability and touch. Graphify graph not refreshed.
+
+## Phase 10 — Offline authentication, security settings, audit trail
+
+Graphify report and the auth, repository and sync files were read first. Found: PIN lock, throttling, lock on background and PIN change already existed; no audit trail, no Security screen, no lock timeout. Built: migration 5 (`audit_events`, append-only triggers); `auditRepository.ts` (events written inside the repositories' own transactions for victims, incidents and supplies, history query, `importAuditEvents`); `deviceId.ts` (shared device id helper); `auth/lockPolicy.ts`, `security/settingsStore.ts`, AuthProvider auto-lock timeout and audit actor; `src/audit/describe.ts`; screens `/security` and `/security/audit`; Profile links to Security; Dashboard has a Security button. `createIncident` and `createSupply` now use a transaction.
+
+Tests actually run (PC): `tsc` app and tests; `npm run test:db` all pass (new: audit 11 + restart 2 steps, security 5; the migration test checks the empty audit table and its triggers); Android bundle export; mutation check 11 of 11 caught. Not done: any phone check, biometric unlock, audit events in the sync protocol, Graphify refresh.

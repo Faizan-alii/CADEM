@@ -22,5 +22,7 @@ export const PBKDF2_SALT_BYTES = 16;
 export const ATTEMPTS_BEFORE_DELAY = 5;
 export const LOCKOUT_DELAYS_MS = [30_000, 60_000, 300_000, 900_000] as const;
 
-// Lock the app when it goes to the background. It asks for the PIN again on return.
-export const LOCK_ON_BACKGROUND = true;
+// When the app is in the background, it asks for the PIN again on return: at once (0), or only after the app was away
+// this long. The user picks one of these in Security. The default is the strictest. A restart always asks for the PIN.
+export const LOCK_TIMEOUT_OPTIONS_MS = [0, 60_000, 300_000, 900_000] as const;
+export const DEFAULT_LOCK_TIMEOUT_MS = 0;

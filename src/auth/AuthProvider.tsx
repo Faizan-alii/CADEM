@@ -6,16 +6,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { AppState } from "react-native";
 
-import { LOCK_ON_BACKGROUND } from "../constants/policy";
+import { DEFAULT_LOCK_TIMEOUT_MS } from "../constants/policy";
+import { setAuditActor } from "../data/auditRepository";
 import { profileRepository } from "../data/profileRepository";
 import type { RescuerProfile } from "../data/types";
 import { createPinHasher } from "../security/pinHash";
 import { pinStore } from "../security/pinStore";
+import { settingsStore } from "../security/settingsStore";
 import { type AuthService, createAuthService } from "./authService";
+import { isLockTimeout, shouldLockOnReturn } from "./lockPolicy";
 import type { AttemptState, UnlockResult } from "./types";
 
 export type AuthState =
@@ -35,6 +39,9 @@ type AuthContextValue = {
   changePin: AuthService["changePin"];
   attemptStatus: () => Promise<AttemptState>;
   retry: () => void;
+  // How long the app may stay in the background before it asks for the PIN again (0 = at once).
+  lockTimeoutMs: number;
+  setLockTimeout: (ms: number) => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -53,6 +60,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const [state, setState] = useState<AuthState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // Strictest until the saved setting has been read.
+  const [lockTimeoutMs, setLockTimeoutMs] = useState(DEFAULT_LOCK_TIMEOUT_MS);
+  const backgroundedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    settingsStore
+      .loadLockTimeout()
+      .then(setLockTimeoutMs)
+      .catch(() => setLockTimeoutMs(DEFAULT_LOCK_TIMEOUT_MS));
+  }, []);
+
+  // Audit events name the unlocked profile as the actor; nobody is named while the app is locked.
+  const actorId = state.status === "unlocked" ? state.profile.id : null;
+  useEffect(() => {
+    setAuditActor(actorId);
+  }, [actorId]);
 
   // Decide the first screen: setup, lock screen, recovery, or an error.
   useEffect(() => {
@@ -80,14 +103,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  // Lock policy: leaving the app locks it, and the PIN is asked again on return.
+  // Lock policy: with "Immediately" the app locks as it goes to the background. With a longer timeout it locks on return
+  // if it was away that long. If the app is closed in the meantime, the next start asks for the PIN anyway.
   useEffect(() => {
-    if (!LOCK_ON_BACKGROUND) return;
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "background") lock();
+      if (next === "background") {
+        backgroundedAt.current = Date.now();
+        if (lockTimeoutMs <= 0) lock();
+      } else if (next === "active") {
+        if (shouldLockOnReturn(backgroundedAt.current, Date.now(), lockTimeoutMs)) lock();
+        backgroundedAt.current = null;
+      }
     });
     return () => subscription.remove();
-  }, [lock]);
+  }, [lock, lockTimeoutMs]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -125,8 +154,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       attemptStatus: () => service.attemptStatus(),
       retry: () => setAttempt((count) => count + 1),
+      lockTimeoutMs,
+      async setLockTimeout(ms) {
+        if (state.status !== "unlocked" || !isLockTimeout(ms)) return false;
+        try {
+          await settingsStore.saveLockTimeout(ms);
+          setLockTimeoutMs(ms);
+          return true;
+        } catch {
+          return false;
+        }
+      },
     }),
-    [state, service, lock],
+    [state, service, lock, lockTimeoutMs],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

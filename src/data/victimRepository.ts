@@ -1,3 +1,4 @@
+import { recordChange, recordCreated } from "./auditRepository";
 import { withDatabase, withTransaction } from "./database";
 import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
@@ -42,6 +43,11 @@ const LABEL_MAX = VICTIM_LIMITS.labelMax;
 const NOTES_MAX = VICTIM_LIMITS.notesMax;
 const AGE_MAX = VICTIM_LIMITS.ageMax;
 const AREA_MAX = VICTIM_LIMITS.areaMax;
+
+// The fields the audit trail looks at (see auditRepository.ts: only non-personal values are ever stored).
+function auditFields(v: Victim): Record<string, string | number | null> {
+  return { label: v.label, age_years: v.ageYears, area: v.area, notes: v.notes, triage_priority: v.triagePriority, status: v.status, incident_id: v.incidentId };
+}
 
 function toVictim(row: VictimRow): Victim {
   if (!isTriagePriority(row.triage_priority) || !isVictimStatus(row.status)) {
@@ -128,6 +134,7 @@ export async function createVictim(input: NewVictim): Promise<Victim> {
         victim.createdAt,
         victim.updatedAt,
       );
+      await recordCreated(db, "VICTIM", victim.id, auditFields(victim));
     });
     return victim;
   } catch (error) {
@@ -260,6 +267,7 @@ export async function updateVictim(id: string, changes: VictimChanges): Promise<
         next.updatedAt,
         id,
       );
+      await recordChange(db, "VICTIM", id, auditFields(current), auditFields(next));
       return next;
     });
   } catch (error) {
@@ -280,7 +288,10 @@ export async function setVictimIncident(victimId: string, incidentId: string | n
       }
       const updatedAt = nowUtc();
       await db.runAsync("UPDATE victims_casualties SET incident_id = ?, updated_at = ? WHERE id = ?", incidentId, updatedAt, victimId);
-      return { ...toVictim(row), incidentId, updatedAt };
+      const before = toVictim(row);
+      const after = { ...before, incidentId, updatedAt };
+      await recordChange(db, "VICTIM", victimId, auditFields(before), auditFields(after));
+      return after;
     });
   } catch (error) {
     throw toDataError(error);

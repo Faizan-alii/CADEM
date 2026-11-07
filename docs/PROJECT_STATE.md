@@ -107,3 +107,7 @@ Triage priority has a fifth value, MISSING (person not found): shown with the wo
 ## Phase 09: Emergency Operations Dashboard (built, PC-tested)
 
 The Dashboard tab (`src/app/index.tsx`) is the Emergency Overview: victims by triage, incidents by status, inventory low and out of stock, recent activity, sync status, all from SQLite, refreshed on focus. New: `src/data/dashboardRepository.ts`, `src/dashboard/{summary,links}.ts`, `src/components/dashboard/DashboardParts.tsx`; the Victims and Incidents lists accept `priority` / `status` and `at` route parameters for the filter. No schema change, no new package. See `docs/DASHBOARD.md`. Phone check pending. Phase 08 is still INCOMPLETE (two-phone test).
+
+## Phase 10: Security, offline authentication, audit trail (built, PC-tested)
+
+Schema version 5 (`audit_events`). Auto-lock setting (secure store), Security screen (`/security`), Audit history (`/security/audit`), audit events written transactionally by the victim, incident and inventory repositories. Audit events are NOT part of the sync protocol (limitation). Biometric unlock not built. See `docs/SECURITY_NOTES.md`. Phone check pending. Phase 08 still INCOMPLETE (two-phone test).

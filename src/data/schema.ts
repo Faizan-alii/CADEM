@@ -168,6 +168,29 @@ ALTER TABLE victims_casualties_new RENAME TO victims_casualties;
 CREATE INDEX idx_victims_incident ON victims_casualties (incident_id);
 CREATE INDEX idx_victims_triage_status ON victims_casualties (triage_priority, status);`,
   },
+  {
+    description: "Phase 10: audit trail (new table, append-only)",
+    sql: `-- Migration 5. A history of important changes. New table only; no existing record is touched.
+-- actor_id and device_id are plain text on purpose (no foreign keys): the history must outlive any record.
+-- The two triggers refuse UPDATE and DELETE, so the application cannot edit or remove an event by accident.
+CREATE TABLE audit_events (
+  id TEXT PRIMARY KEY CHECK (length(id) > 0),
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('VICTIM', 'INCIDENT', 'SUPPLY')),
+  entity_id TEXT NOT NULL CHECK (length(entity_id) > 0),
+  action TEXT NOT NULL CHECK (action IN ('CREATED', 'UPDATED', 'TRIAGE_CHANGED', 'STATUS_CHANGED', 'INCIDENT_LINK_CHANGED', 'QUANTITY_CHANGED')),
+  changes_json TEXT NOT NULL CHECK (length(changes_json) > 0 AND length(changes_json) <= 2000),
+  actor_id TEXT CHECK (actor_id IS NULL OR length(actor_id) > 0),
+  device_id TEXT NOT NULL CHECK (length(device_id) > 0),
+  origin TEXT NOT NULL CHECK (origin IN ('LOCAL', 'IMPORTED')),
+  created_at TEXT NOT NULL CHECK (created_at GLOB '????-??-??T??:??:??.???Z')
+);
+CREATE INDEX idx_audit_created ON audit_events (created_at);
+CREATE INDEX idx_audit_entity ON audit_events (entity_type, entity_id);
+CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events
+BEGIN SELECT RAISE(ABORT, 'audit events cannot be changed'); END;
+CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events
+BEGIN SELECT RAISE(ABORT, 'audit events cannot be deleted'); END;`,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -1,9 +1,9 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/Button";
-import { ChangePinForm } from "@/components/profile/ChangePinForm";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { Screen } from "@/components/Screen";
 import { ScreenHeading } from "@/components/ScreenHeading";
@@ -24,6 +24,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 export default function Profile() {
   const { state, lock } = useAuth();
+  const router = useRouter();
   const [databaseInfo, setDatabaseInfo] = useState("Checking...");
 
   // Shows that the local database opened, which schema version it has, and that foreign keys are on.
@@ -56,8 +57,8 @@ export default function Profile() {
       </View>
       <SectionHeading title="Edit profile" />
       <ProfileForm profile={profile} />
-      <SectionHeading title="Change PIN" />
-      <ChangePinForm />
+      <SectionHeading title="PIN and security" />
+      <Button label="Open Security (change PIN, auto-lock, audit history)" variant="secondary" onPress={() => router.navigate("/security")} />
       <SectionHeading title="Lock" />
       <Button label="Lock app now" variant="secondary" onPress={lock} />
     </Screen>

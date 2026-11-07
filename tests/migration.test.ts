@@ -67,10 +67,13 @@ if (PHASE === "migrate-v3") {
   test("migration 3 to 4 keeps every victim and its link, adds area and MISSING, and keeps the rules", async () => {
     const before = inspect<Record<string, unknown>>("SELECT * FROM victims_casualties ORDER BY id");
     assert.equal(before.length, 4);
-    assert.equal((await getDatabaseStatus()).schemaVersion, 4);
+    assert.equal((await getDatabaseStatus()).schemaVersion, SCHEMA_VERSION);
     assert.equal((await getDatabaseStatus()).foreignKeysEnabled, true);
     const after = inspect<Record<string, unknown>>("SELECT * FROM victims_casualties ORDER BY id");
     assert.equal(after.length, 4, "no victim was lost");
+    // Migration 5 (audit trail) only adds an empty, append-only table; the old victims got no invented history.
+    assert.equal(inspect<{ n: number }>("SELECT COUNT(*) AS n FROM audit_events")[0].n, 0);
+    assert.equal(inspect("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'audit_events_no_%'").length, 2);
     for (let i = 0; i < before.length; i += 1) {
       assert.deepEqual({ ...after[i], area: undefined }, { ...before[i], area: undefined }, `victim ${String(before[i].id)} is unchanged`);
       assert.strictEqual(after[i].area, null, "existing victims have no area");

@@ -154,6 +154,7 @@ export default function Dashboard() {
           </Text>
         ) : null}
         <Button label="Open profile" variant="secondary" onPress={() => router.navigate("/profile")} />
+        <Button label="Security and audit history" variant="secondary" onPress={() => router.navigate("/security")} />
         <Button label="Lock app" variant="secondary" onPress={lock} />
       </View>
     </Screen>

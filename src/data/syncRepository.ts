@@ -1,4 +1,5 @@
 import { withDatabase, withTransaction } from "./database";
+import { ensureDeviceId } from "./deviceId";
 import { DataError, toDataError } from "./errors";
 import { newId, nowUtc } from "./ids";
 import {
@@ -57,13 +58,7 @@ function toRecord<T extends SyncRecordType>(type: T, row: Row): SyncRecordDataMa
 // This device's id for synchronization. Created once; never changes.
 export async function getOrCreateDeviceId(): Promise<string> {
   try {
-    return await withTransaction(async (db) => {
-      const row = await db.getFirstAsync<{ device_id: string }>("SELECT device_id FROM sync_device WHERE slot = 1");
-      if (row) return row.device_id;
-      const deviceId = newId();
-      await db.runAsync("INSERT INTO sync_device (slot, device_id, created_at) VALUES (1, ?, ?)", deviceId, nowUtc());
-      return deviceId;
-    });
+    return await withTransaction((db) => ensureDeviceId(db));
   } catch (error) {
     throw toDataError(error);
   }

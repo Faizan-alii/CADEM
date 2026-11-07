@@ -79,6 +79,8 @@ const inventory = await bundle("inventory");
 const sync = await bundle("sync");
 const tcp = await bundle("tcp");
 const dashboard = await bundle("dashboard");
+const audit = await bundle("audit");
+const security = await bundle("security");
 const twoDevices = await bundle("twodevices");
 const deviceA = await bundleDevice("deviceA");
 const deviceB = await bundleDevice("deviceB");
@@ -112,6 +114,11 @@ node("inventory: restart read (process 2)", inventory, { PHASE: "read", TEST_DB_
 node("sync: engine, protocol, encryption, sessions", sync);
 node("tcp: transport adapter over real sockets", tcp);
 node("dashboard: overview numbers, recent activity, sync status, links", dashboard);
+node("audit: events, atomicity, append-only, history, imported events", audit);
+const auditRestart = dbFile("audit-restart");
+node("audit: restart write (process 1)", audit, { PHASE: "write", TEST_DB_FILE: auditRestart });
+node("audit: restart read (process 2)", audit, { PHASE: "read", TEST_DB_FILE: auditRestart });
+node("security: auto-lock timing and saved setting", security);
 node("two devices: two-way sync between two separate databases", twoDevices, { DEVICE_A: deviceA, DEVICE_B: deviceB });
 
 const restart = dbFile("restart");

@@ -2,7 +2,7 @@
 
 Offline-first Android emergency-rescue app. Built phase by phase by a CS student (Faizan, Pakistan, beginner in mobile dev, writes Roman Urdu; Roman Urdu replies welcome, code and docs stay English).
 
-**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, the TCP transport code is written and tested on real sockets on one computer, but the EAS development build, running it on phones and all two-phone testing are NOT done. Do not call it complete. Phase 09 (dashboard) built and PC-tested, phone check pending. Phase 10 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
+**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, the TCP transport code is written and tested on real sockets on one computer, but the EAS development build, running it on phones and all two-phone testing are NOT done. Do not call it complete. Phase 09 (dashboard) built and PC-tested, phone check pending. Phase 10 (security, auto-lock setting, audit trail, schema v5) built and PC-tested, phone check pending. Phase 11 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
 
 ---
 
@@ -27,7 +27,8 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 | 07 Inventory                            | Complete, phone checks reported OK                                  |
 | 08 QR-assisted sync                     | INCOMPLETE: engine done and PC-tested, transport missing            |
 | 09 Emergency Overview dashboard         | Built and PC-tested; phone check pending                            |
-| 10+                                     | Not started                                                         |
+| 10 Security + audit trail               | Built and PC-tested; phone check pending                            |
+| 11+                                     | Not started                                                         |
 
 **Implemented:**
 
@@ -40,6 +41,7 @@ Offline-first Android emergency-rescue app. Built phase by phase by a CS student
 - Inventory: list (alphabetical, search by name, LOW STOCK / STOCK OK badge, count of low items), add, details, edit. Whole-number quantities. Low stock = `quantity <= minStock` (`isLowStock` in `models.ts`, used everywhere). Duplicate name+unit (case-insensitive) refused via the existing unique index; no merge. No delete. No `created_at` column exists, so no creation time is shown.
 
 - Dashboard (Phase 09, `docs/DASHBOARD.md`): the first tab is a deliberately minimal Dashboard (HCI-simplified): 3 figures (Active Incidents, High-Priority Victims, Low-Stock Items), alerts only when true, 3 recent records, one sync line; refreshed on focus; every item opens an existing screen. Detail stays in the module tabs. Queries in `src/data/dashboardRepository.ts`, numbers in `src/dashboard/summary.ts`, links in `src/dashboard/links.ts`. No schema change. Pending sync changes are not tracked and not shown.
+- Security (Phase 10, `docs/SECURITY_NOTES.md`): `/security` (hidden tab, opened from Dashboard) has PIN status, auto-lock (Immediately/1/5/15 min, secure store, strictest on bad data), Change PIN and the Audit history (`/security/audit`). `audit_events` rows are written by the victim/incident/inventory repositories in the same transaction (`src/data/auditRepository.ts`); values only for triage, status, incident link, quantities; never names or notes. Actor = unlocked profile or null. Not tamper-proof, NOT in the sync protocol, no biometric.
 - Sync (Phase 08, `docs/SYNC.md`): TWO-WAY, both phones send and receive in one session (protocol 2). It was one-way first; the bug (A kept the old triage after B's edit) came from the baseline being written only by the receiver, fixed with per-record base hints from the sender. Records travel (rescuers, incidents, victims, supplies; parents first) in SHA-256-checked batches of 50 over an encrypted channel (HKDF + XChaCha20-Poly1305, key from a one-time secret that only travels in the QR code). B previews, then after confirmation makes a safety copy (`cadem-before-sync.db`) and writes in one transaction. Rule per record with a per-peer baseline hash (no clocks): insert / skip / update / keep local / conflict (local kept, incoming stored in `sync_conflicts`). Nothing is ever deleted. Screens: `src/app/sync/` (`index` with conflict review (Keep mine / Use theirs), `host`, `join` via `components/sync/SyncFlow.tsx`). Transport: `tcpTransport.ts` (plain TCP lines, interface-based) + `phoneTransport.ts` (`getPhoneTransport()` returns null in Expo Go, where there is no native TCP module). It needs the development build (`eas.json`, android package `com.cadem.app`; a separate app from Expo Go with its own storage).
 
 **Not done:** the dev build, any phone run of the transport, the two-phone test. **Not built:** conflict resolution UI, deletion sync, bidirectional sync, mesh, cloud, backend, ON_HOLD status.
@@ -75,7 +77,7 @@ CADEM/
 │  │                  AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 │  ├─ security/       pinHash.ts (PBKDF2), pinStore.ts (SecureStore, shape validation)
 │  ├─ data/           database.ts (getDatabase, migrate, runIntegrityChecks, withDatabase,
-│  │                  withTransaction, getDatabaseStatus), schema.ts (MIGRATIONS, SCHEMA_VERSION=4,
+│  │                  withTransaction, getDatabaseStatus), schema.ts (MIGRATIONS, SCHEMA_VERSION=5,
 │  │                  DATABASE_NAME=cadem.db), models.ts (enums, labels, limits), errors.ts,
 │  │                  ids.ts, validation.ts (likePattern), types.ts,
 │  │                  victimRepository, incidentRepository, profileRepository,
@@ -97,9 +99,9 @@ CADEM/
 
 **Flow:** `_layout.tsx` AccessGate renders loading / storage error / recovery / setup / lock / app shell. Protected screens are never mounted while locked. Screens call repositories, never raw SQL. Repositories use `withDatabase` / `withTransaction`, a serialized queue (needed because `withExclusiveTransactionAsync` opens a connection with foreign keys OFF).
 
-**Database:** `cadem.db`, version in `PRAGMA user_version` (currently 4). `PRAGMA foreign_keys = ON` plus `quick_check` and `foreign_key_check` at start. MIGRATIONS is an ordered array of `{description, sql}`, each run in a transaction.
+**Database:** `cadem.db`, version in `PRAGMA user_version` (currently 5). `PRAGMA foreign_keys = ON` plus `quick_check` and `foreign_key_check` at start. MIGRATIONS is an ordered array of `{description, sql}`, each run in a transaction.
 
-**Tables:** `users_rescuers`, `device_profile` (1 row, device owner), `emergency_incidents`, `victims_casualties`, `inventory_supplies` (integer quantity ≥ 0, unique name+unit nocase), sync tables from migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`, no FKs to record tables), legacy `local_profile` (kept, unused).
+**Tables:** `users_rescuers`, `device_profile` (1 row, device owner), `emergency_incidents`, `victims_casualties`, `inventory_supplies` (integer quantity ≥ 0, unique name+unit nocase), sync tables from migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`, no FKs to record tables), `audit_events` (migration 5, append-only), legacy `local_profile` (kept, unused).
 
 **Repository API:**
 
@@ -164,7 +166,7 @@ npx expo start -c
 
 **Next work:**
 
-1. Finish Phase 08: help the user test on two phones. Phase 09 (dashboard) needs its phone check. Do not start Phase 10.
+1. Finish Phase 08: help the user test on two phones. Phase 09 (dashboard) needs its phone check. Do not start Phase 11.
 2. After the transport exists, ask for the two-phone result. Also ask for the phone result of the Phase 06 follow-up (incident selector on Add victim); tick `docs/PHASE_CHECKLIST.md` only after he reports it.
 3. Later phases: NestJS + PostgreSQL.
 
