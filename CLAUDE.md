@@ -2,7 +2,7 @@
 
 Offline-first Android emergency-rescue app. Built phase by phase by a CS student (Faizan, Pakistan, beginner in mobile dev, writes Roman Urdu; Roman Urdu replies welcome, code and docs stay English).
 
-**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, the TCP transport code is written and tested on real sockets on one computer, but the EAS development build, running it on phones and all two-phone testing are NOT done. Do not call it complete. Phase 09 (dashboard) built and PC-tested, phone check pending. Phase 10 (security, auto-lock setting, audit trail, schema v5) built and PC-tested, phone check pending. Phase 13 (alerts and reports, schema v6, new packages expo-print / expo-sharing / expo-notifications) built and PC-tested, phone check pending. Phase 14 (HCI navigation fix + password-encrypted Backup & Restore, no schema change, new packages expo-document-picker / @expo/vector-icons) built and PC-tested, phone check pending. Phase 15 (Supabase cloud + cloud sync, schema v7, new packages @supabase/supabase-js and dev-only @electric-sql/pglite) built and PC-tested but NOT used against any real Supabase project; remote setup, deployment and phone tests pending. Phases 11 and 12 as named in the user's brief do not exist as separate phases; Phase 16 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
+**Status:** Phases 00–07 done (all phone-checked by the user). Phase 08 (QR-assisted device-to-device sync) is INCOMPLETE: engine, protocol, encryption, migration 3 and screens are built and PC-tested, the TCP transport code is written and tested on real sockets on one computer, but the EAS development build, running it on phones and all two-phone testing are NOT done. Do not call it complete. Phase 09 (dashboard) built and PC-tested, phone check pending. Phase 10 (security, auto-lock setting, audit trail, schema v5) built and PC-tested, phone check pending. Phase 13 (alerts and reports, schema v6, new packages expo-print / expo-sharing / expo-notifications) built and PC-tested, phone check pending. Phase 14 (HCI navigation fix + password-encrypted Backup & Restore, no schema change, new packages expo-document-picker / @expo/vector-icons) built and PC-tested, phone check pending. Phase 15 (Supabase cloud + cloud sync, schema v7, new packages @supabase/supabase-js and dev-only @electric-sql/pglite) built and PC-tested but NOT used against any real Supabase project; remote setup, deployment and phone tests pending. Schema v8 (migration 8: five sort indexes only, plus PRAGMA optimize at start; user chose a migration knowing v7 backups no longer restore and both phones need the same version for QR sync). Phases 11 and 12 as named in the user's brief do not exist as separate phases; Phase 16 NOT started. The user communicates in Roman Urdu; reply in simple Roman Urdu (see rule below).
 
 ---
 
@@ -83,7 +83,7 @@ CADEM/
 │  │                  AuthProvider.tsx, validation.ts, lockout.ts, types.ts
 │  ├─ security/       pinHash.ts (PBKDF2), pinStore.ts (SecureStore, shape validation)
 │  ├─ data/           database.ts (getDatabase, migrate, runIntegrityChecks, withDatabase,
-│  │                  withTransaction, getDatabaseStatus), schema.ts (MIGRATIONS, SCHEMA_VERSION=7,
+│  │                  withTransaction, getDatabaseStatus), schema.ts (MIGRATIONS, SCHEMA_VERSION=8,
 │  │                  DATABASE_NAME=cadem.db), models.ts (enums, labels, limits), errors.ts,
 │  │                  ids.ts, validation.ts (likePattern), types.ts,
 │  │                  victimRepository, incidentRepository, profileRepository,
@@ -105,7 +105,7 @@ CADEM/
 
 **Flow:** `_layout.tsx` AccessGate renders loading / storage error / recovery / setup / lock / app shell. Protected screens are never mounted while locked. Screens call repositories, never raw SQL. Repositories use `withDatabase` / `withTransaction`, a serialized queue (needed because `withExclusiveTransactionAsync` opens a connection with foreign keys OFF).
 
-**Database:** `cadem.db`, version in `PRAGMA user_version` (currently 7). `PRAGMA foreign_keys = ON` plus `quick_check` and `foreign_key_check` at start. MIGRATIONS is an ordered array of `{description, sql}`, each run in a transaction.
+**Database:** `cadem.db`, version in `PRAGMA user_version` (currently 8). `PRAGMA foreign_keys = ON` plus `quick_check` and `foreign_key_check` at start. MIGRATIONS is an ordered array of `{description, sql}`, each run in a transaction.
 
 **Tables:** `users_rescuers`, `device_profile` (1 row, device owner), `emergency_incidents`, `victims_casualties`, `inventory_supplies` (integer quantity ≥ 0, unique name+unit nocase), sync tables from migration 3 (`sync_device`, `sync_baseline`, `sync_conflicts`, `sync_history`, no FKs to record tables), `audit_events` (migration 5, append-only), `alert_states` (migration 6, alert episodes), `cloud_link` (migration 7), legacy `local_profile` (kept, unused).
 

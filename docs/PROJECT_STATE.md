@@ -123,3 +123,7 @@ No schema change (still version 6). New packages: expo-document-picker ~57.0.3 a
 ## Phase 15: Supabase cloud and cloud synchronization (built, PC-tested; NOT used against a real Supabase project)
 
 Schema version 7 (`cloud_link`). New packages: @supabase/supabase-js ^2.119.0 (runtime), @electric-sql/pglite (dev only, tests the cloud SQL on a real PostgreSQL). Cloud is one more peer of the existing sync (baseline hashes, plan, conflicts); no new outbox table. Cloud SQL (tables, row security, push/pull functions) is in `supabase/migrations` (3 files, not deployed anywhere). Screen: Sync tab > Cloud Sync (`/cloud`). Defaults: cloud sync off, Wi-Fi only on. Needs the user to create a Supabase project, fill `.env` (see `.env.example`) and apply the migrations. NOT done: remote setup, deployment, any phone or two-phone cloud test. See `docs/CLOUD_SYNC.md`. Phase 16 not started.
+
+## Schema version 8 (indexes only)
+
+Migration 8 adds five sort indexes, and the app runs `PRAGMA optimize` at start. No data or feature change. Version-7 backup files cannot be restored after this; QR sync needs both phones on version 8. See `docs/DATABASE_SCHEMA.md`.

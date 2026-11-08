@@ -38,7 +38,7 @@ if (PHASE === "all") {
     await getDatabase();
     const status = await getDatabaseStatus();
     assert.equal(status.schemaVersion, SCHEMA_VERSION);
-    assert.equal(SCHEMA_VERSION, 7);
+    assert.equal(SCHEMA_VERSION, 8);
     assert.equal(status.foreignKeysEnabled, true);
     const names = (await rows<{ name: string }>("SELECT name FROM sqlite_master")).map((r) => r.name);
     for (const table of TABLES) assert.ok(names.includes(table), `missing table ${table}`);

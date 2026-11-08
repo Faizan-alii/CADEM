@@ -35,6 +35,7 @@ async function openAndMigrate(): Promise<Database> {
 
   await migrate(db);
   await runIntegrityChecks(db);
+  await optimize(db);
   return db;
 }
 
@@ -63,6 +64,17 @@ async function migrate(db: Database): Promise<void> {
         cause: error,
       });
     }
+  }
+}
+
+// Lets SQLite refresh its statistics about the tables, so it picks the best index for each query. Reads the tables (at
+// most about 400 rows per index thanks to analysis_limit) and writes only SQLite's own statistics table; never the
+// records. Not needed for correctness, so a failure here never stops the app.
+async function optimize(db: Database): Promise<void> {
+  try {
+    await db.execAsync("PRAGMA analysis_limit = 400; PRAGMA optimize = 0x10002;");
+  } catch {
+    // Older SQLite without these options: the app works the same, only without refreshed statistics.
   }
 }
 

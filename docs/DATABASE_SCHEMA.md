@@ -133,3 +133,9 @@ New table only; no existing table changed. One row per EPISODE of an alert condi
 ## Version 7: cloud_link (Phase 15)
 
 New table only. `cloud_link` holds at most one row (`slot = 1`): `user_id`, `workspace_id` (the cloud's ids, no foreign keys), `records_cursor`, `audit_cursor`, `audit_uploaded_rowid`, `linked_at`, `last_synced_at`, `last_error`. The cloud peer uses the existing `sync_baseline` and `sync_conflicts` tables with `peer_device_id = 'cloud:<workspace id>'`. The cloud's own tables are in `supabase/migrations` and described in `docs/CLOUD_SYNC.md`.
+
+## Version 8: sort indexes (no data change)
+
+Indexes only: `idx_victims_created (created_at DESC, id)`, `idx_victims_updated (updated_at DESC, id)`, `idx_incidents_updated (updated_at DESC, id)`, `idx_supplies_updated (updated_at DESC, id)`, `idx_sync_history_finished (status, finished_at)`. No table, column, row or rule changed. At every start the app also runs `PRAGMA analysis_limit = 400; PRAGMA optimize = 0x10002;` (non-fatal), which keeps SQLite's own statistics table (`sqlite_stat1`) up to date; records are never touched.
+
+Consequences of the version change (chosen by the user): a backup file made at version 7 can no longer be restored (restore accepts the same version only), and QR sync needs both phones on version 8.

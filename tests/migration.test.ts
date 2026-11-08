@@ -84,7 +84,7 @@ if (PHASE === "migrate-v3") {
       assert.strictEqual(after[i].area, null, "existing victims have no area");
     }
     const idx = inspect<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'victims_casualties' AND name LIKE 'idx_%'").map((r) => r.name).sort();
-    assert.deepEqual(idx, ["idx_victims_incident", "idx_victims_triage_status"]);
+    assert.deepEqual(idx, ["idx_victims_created", "idx_victims_incident", "idx_victims_triage_status", "idx_victims_updated"]);
     assert.equal(inspect("SELECT name FROM sqlite_master WHERE name = 'victims_casualties_new'").length, 0, "no temporary table is left");
     assert.equal(inspect("PRAGMA foreign_key_check").length, 0);
     assert.equal(inspect("SELECT id FROM emergency_incidents").length, 1, "other tables are untouched");

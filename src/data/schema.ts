@@ -234,6 +234,16 @@ CREATE TABLE cloud_link (
   last_error TEXT CHECK (last_error IS NULL OR length(last_error) <= 200)
 );`,
   },
+  {
+    description: "Faster sorted lists (indexes only, no data change)",
+    sql: `-- Migration 8. Indexes only: no table, column, row or rule changes. Each one matches an ORDER BY the screens use, so
+-- SQLite can read the first rows in order instead of reading the whole table and sorting it.
+CREATE INDEX idx_victims_created ON victims_casualties (created_at DESC, id);
+CREATE INDEX idx_victims_updated ON victims_casualties (updated_at DESC, id);
+CREATE INDEX idx_incidents_updated ON emergency_incidents (updated_at DESC, id);
+CREATE INDEX idx_supplies_updated ON inventory_supplies (updated_at DESC, id);
+CREATE INDEX idx_sync_history_finished ON sync_history (status, finished_at);`,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

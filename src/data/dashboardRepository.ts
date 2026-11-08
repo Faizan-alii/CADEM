@@ -60,16 +60,20 @@ export async function listRecentRecords(limit: number): Promise<RecentRecord[]> 
   try {
     const rows = await withDatabase((db) =>
       db.getAllAsync<{ kind: string; id: string; detail: string; created_at: string; updated_at: string }>(
+        // Each table gives its own newest rows first (read in order through its updated_at index), then the three short
+        // lists are merged. The result is the same as sorting all records together, without reading every record.
         `SELECT kind, id, detail, created_at, updated_at FROM (
-           SELECT 'INCIDENT' AS kind, id, title AS detail, created_at, updated_at FROM emergency_incidents
+           SELECT * FROM (SELECT 'INCIDENT' AS kind, id, title AS detail, created_at, updated_at FROM emergency_incidents
+                          WHERE updated_at GLOB '${TIMESTAMP_PATTERN}' ORDER BY updated_at DESC, id LIMIT ?1)
            UNION ALL
-           SELECT 'VICTIM', id, triage_priority, created_at, updated_at FROM victims_casualties
+           SELECT * FROM (SELECT 'VICTIM', id, triage_priority, created_at, updated_at FROM victims_casualties
+                          WHERE updated_at GLOB '${TIMESTAMP_PATTERN}' ORDER BY updated_at DESC, id LIMIT ?1)
            UNION ALL
-           SELECT 'SUPPLY', id, name, updated_at, updated_at FROM inventory_supplies
+           SELECT * FROM (SELECT 'SUPPLY', id, name, updated_at, updated_at FROM inventory_supplies
+                          WHERE updated_at GLOB '${TIMESTAMP_PATTERN}' ORDER BY updated_at DESC, id LIMIT ?1)
          )
-         WHERE updated_at GLOB '${TIMESTAMP_PATTERN}'
          ORDER BY updated_at DESC, id
-         LIMIT ?`,
+         LIMIT ?1`,
         Math.max(1, Math.min(50, Math.trunc(limit))),
       ),
     );

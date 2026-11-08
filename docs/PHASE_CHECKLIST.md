@@ -316,3 +316,9 @@ Still to do (needs the user and a Supabase project; nothing below has been run):
 - [ ] Phone portrait: every screen looks as before (one column, same sizes)
 - [ ] Tablet or wide window: content is a centered column, victims / incidents / supplies lists show two columns, navigation items are centered and still large
 - [ ] Phone landscape: nothing is cut off; lists readable; navigation items still reachable
+
+## Migration 8 (indexes) — to check on the phone
+
+- [ ] App starts normally after the update; Security / status shows schema version 8
+- [ ] Victims, Incidents, Inventory lists and Dashboard Recent Activity show the same records in the same order as before
+- [ ] Make a NEW backup after the update (old version-7 backup files cannot be restored any more)
