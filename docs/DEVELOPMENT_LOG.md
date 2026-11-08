@@ -271,3 +271,20 @@ Reviewed the navigation, theme, Button, TextField, Screen and dialogs. Navigatio
 Built: `src/backup/format.ts` (file format, encryption, validation), `src/data/backupRepository.ts` (read tables, restore in one transaction), `createRestoreSafetyCopy` in `database.ts`, `src/backup/files.ts` (file, share, picker), `src/app/backup.tsx`, a link on the Security screen, `tests/backup.test.ts`. Restore is full replacement; phone identity, owner and PIN are never touched; sync agreements are cleared.
 
 Tests run (PC): `tsc` app and tests, `npm run test:db` (4 runs, all pass, backup 13), Android bundle export. A timing race in an existing alerts test was fixed. Not done: any phone check, mutation check of the backup code, Graphify refresh.
+
+## Phase 15 — Supabase cloud and cloud synchronization
+
+Inspected first: Graphify, the Phase 08 sync (baseline hash per peer, `decideAction`, `buildPlan`, conflicts), audit import, backup, auth storage. Finding: the "Phase 11" two-way sync lives inside Phase 08 and is PC-tested only. Decisions approved by the user before coding: @supabase/supabase-js, @electric-sql/pglite (dev), migration 7, one account = one workspace.
+
+Built: cloud SQL (schema, row security, 6 functions); `src/cloud/` (types, engine, eligibility, retry, prefs, config guard, chunked secure session storage, client, Supabase API, network, auth, `CloudProvider`); `src/data/cloudRepository.ts`; migration 7; `/cloud` screen and a link on Security; backup restore resets the audit upload marker; `.env.example`.
+
+Fixed along the way (found by the tests): a conflict noticed by both upload and download was counted twice; a download read page by page could mark a victim invalid if its parent was updated later in the feed (now all pages are read, then planned once).
+
+Tests run (PC): `tsc` app and tests, `npm run test:db` (cloud units 12, cloud SQL 12, cloud sync 18, plus all earlier steps), Android bundle export. Not done: any Supabase project, deployment, remote migration dry-run, real sign-in, phone test, mutation check, generated database types, Graphify refresh of docs.
+
+## Cloud Sync moved to the Sync tab, responsive tablet layout
+
+- Cloud Sync now lives where people look for synchronization: the Sync tab shows its status line and an "Open Cloud Sync" button (the `/cloud` screen is unchanged and has a "Back to Sync Center" button). The entry was removed from Security.
+- Responsive layout (no HCI rule changed): `Screen` keeps content in a centered column of at most 900 dp; the bottom navigation items stay within 720 dp, centered, the line above them still spans the screen; card lists (victims, incidents, supplies, sync conflicts) use two columns from 720 dp wide (`CardGrid`, `useLayout`). Text sizes, 64 dp touch targets, 72 dp navigation items, colors and wording are identical on every screen size. Phones keep exactly one column.
+- Support code only. No schema, package or data change.
+- Tested: `tsc` (app and tests) and an Android bundle export pass. NOT tested: any tablet, emulator or phone in landscape; the new Sync tab layout on a device. Judge the layout on a real tablet, an emulator, or a phone in landscape.

@@ -2,7 +2,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { useCloud } from "@/cloud/CloudProvider";
+import { STATUS_LABEL } from "@/cloud/eligibility";
 import { Button } from "@/components/Button";
+import { CardGrid } from "@/components/CardGrid";
 import { Screen } from "@/components/Screen";
 import { ScreenHeading } from "@/components/ScreenHeading";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -18,6 +21,7 @@ import { TRANSPORT_UNAVAILABLE_MESSAGE } from "@/sync/transport";
 
 export default function SyncCenter() {
   const router = useRouter();
+  const cloud = useCloud();
   const [conflicts, setConflicts] = useState<OpenConflict[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -59,6 +63,13 @@ export default function SyncCenter() {
       <Button label="Start sync (show QR code)" onPress={() => router.push("/sync/host")} />
       <Button label="Join sync (scan QR code)" onPress={() => router.push("/sync/join")} />
 
+      <SectionHeading title="Cloud Sync" />
+      <Text style={styles.text}>Optional: keep a shared copy of your records in your own cloud account, for your other devices. Needs internet.</Text>
+      <View style={styles.card}>
+        <Text style={styles.cardLine}>Status: {STATUS_LABEL[cloud.status]}</Text>
+      </View>
+      <Button label="Open Cloud Sync" variant="secondary" onPress={() => router.navigate("/cloud")} />
+
       <SectionHeading title="Conflicts to review" />
       {error ? <StatusIndicator label={error} variant="alert" /> : null}
       {conflicts === null ? (
@@ -68,9 +79,11 @@ export default function SyncCenter() {
       ) : (
         <>
           <StatusIndicator label={`${conflicts.length} ${conflicts.length === 1 ? "conflict" : "conflicts"} need review`} variant="alert" />
-          {conflicts.slice(0, 20).map((conflict) => (
-            <ConflictCard key={conflict.id} conflict={conflict} onResolved={() => setReload((count) => count + 1)} />
-          ))}
+          <CardGrid>
+            {conflicts.slice(0, 20).map((conflict) => (
+              <ConflictCard key={conflict.id} conflict={conflict} onResolved={() => setReload((count) => count + 1)} />
+            ))}
+          </CardGrid>
         </>
       )}
     </Screen>
@@ -144,6 +157,7 @@ function ConflictCard({ conflict, onResolved }: { conflict: OpenConflict; onReso
 const styles = StyleSheet.create({
   text: { ...typography.body, color: colors.textSecondary },
   line: { ...typography.body, color: colors.textPrimary },
+  cardLine: { ...typography.body, color: colors.textPrimary, fontWeight: "700" },
   meta: { ...typography.meta, color: colors.textMuted },
   card: {
     gap: spacing.sm,

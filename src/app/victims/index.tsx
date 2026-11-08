@@ -9,6 +9,7 @@ import { Screen } from "@/components/Screen";
 import { ScreenHeading } from "@/components/ScreenHeading";
 import { StatusIndicator } from "@/components/StatusIndicator";
 import { TextField } from "@/components/TextField";
+import { CardGrid } from "@/components/CardGrid";
 import { VictimCard } from "@/components/victims/VictimCard";
 import { colors, spacing, triageColors, typography } from "@/constants/theme";
 import { TRIAGE_LABELS, TRIAGE_PRIORITIES, isTriagePriority, type TriagePriority, type Victim, type VictimCounts } from "@/data/models";
@@ -127,13 +128,15 @@ export default function VictimList() {
             {victims.length} {victims.length === 1 ? "record" : "records"} shown
             {victims.length === PAGE_LIMIT ? `. Only the first ${PAGE_LIMIT} are listed; narrow the search to see others.` : ""}
           </Text>
-          {victims.map((victim) => (
-            <VictimCard
-              key={victim.id}
-              victim={victim}
-              onPress={() => router.push({ pathname: "/victims/[id]", params: { id: victim.id } })}
-            />
-          ))}
+          <CardGrid>
+            {victims.map((victim) => (
+              <VictimCard
+                key={victim.id}
+                victim={victim}
+                onPress={() => router.push({ pathname: "/victims/[id]", params: { id: victim.id } })}
+              />
+            ))}
+          </CardGrid>
         </>
       )}
     </Screen>

@@ -287,3 +287,32 @@ Still to do on the phone:
 - [ ] Security > Backup & Restore opens; create a backup with a password; the share sheet opens and the file can be saved
 - [ ] Restore: choose the file, wrong password is refused, right password shows the counts, confirm, records are back
 - [ ] Time to create a backup on the phone (10,000 password rounds) is acceptable
+
+## Phase 15 — Supabase cloud and cloud synchronization
+
+Verified on the PC (see `docs/CLOUD_SYNC.md`):
+- [x] Cloud SQL applies on a real PostgreSQL (PGlite); row security forced on every table; anonymous and other accounts denied; direct writes denied
+- [x] Push is idempotent; a stale version is a conflict and overwrites nothing; parents must exist; pull pages never skip
+- [x] Two phone databases: upload, download with relationships, audit once, local-only and cloud-only changes, concurrent triage conflict kept on both sides, both resolution choices
+- [x] Lost connection (upload, download, lost answer) leaves changes pending and a retry sends them once
+- [x] Wi-Fi-only rule: Wi-Fi without internet and mobile data do not sync when Wi-Fi only is on
+- [x] A secret / service-role key in the build is refused
+- [x] Session storage splits a large session and never reads half of one
+- [x] `tsc`, `npm run test:db`, Android bundle
+
+Still to do (needs the user and a Supabase project; nothing below has been run):
+- [ ] Create the project, fill `.env`, apply the 3 migration files (`--dry-run` first)
+- [ ] Sign up and sign in on a phone; kill and reopen the app: still signed in; sign out: records still there
+- [ ] Link this phone: the preview shows the real counts; confirm; Pending Changes becomes 0 and the records appear in the cloud
+- [ ] Second phone, same account: records arrive
+- [ ] Edit on one phone offline, go online: the other phone updates; edit the same victim's triage on both: a conflict appears in Sync Center
+- [ ] Wi-Fi only on: turn off Wi-Fi (mobile data on) and a Wi-Fi hotspot with no internet: nothing syncs, status says waiting
+- [ ] A new development build is NOT needed for this phase (no new native module), but check Expo Go loads the Supabase client without errors
+
+## Cloud Sync location and tablet layout (to check on devices)
+
+- [ ] Sync tab shows a Cloud Sync section with a status line; "Open Cloud Sync" opens the cloud screen; "Back to Sync Center" returns
+- [ ] Security no longer lists Cloud Sync
+- [ ] Phone portrait: every screen looks as before (one column, same sizes)
+- [ ] Tablet or wide window: content is a centered column, victims / incidents / supplies lists show two columns, navigation items are centered and still large
+- [ ] Phone landscape: nothing is cut off; lists readable; navigation items still reachable

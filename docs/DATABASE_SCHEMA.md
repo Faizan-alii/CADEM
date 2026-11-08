@@ -129,3 +129,7 @@ New table only; no existing table changed. Columns: `id` TEXT PK, `entity_type` 
 ## Version 6: alert_states (Phase 13)
 
 New table only; no existing table changed. One row per EPISODE of an alert condition: `id`, `alert_key` (for example `VICTIM:<id>`, `SUPPLY:<id>:LOW`, `SYNC_RUN:<id>`), `alert_type`, `entity_type`, `entity_id`, `state` (ACTIVE, ACKNOWLEDGED, DISMISSED, RESOLVED), `detail` (non-personal, max 200), `created_at`, `acknowledged_at`, `dismissed_at`, `resolved_at`, `notified_at`. CHECK: `(state = 'RESOLVED') = (resolved_at IS NOT NULL)`. Unique partial index `uq_alert_open` on `alert_key` WHERE state <> 'RESOLVED' (one open episode per condition), index `idx_alert_state`. No foreign keys on purpose (history outlives records). Device-local, not synchronized. Details: `docs/ALERTS_REPORTS.md`.
+
+## Version 7: cloud_link (Phase 15)
+
+New table only. `cloud_link` holds at most one row (`slot = 1`): `user_id`, `workspace_id` (the cloud's ids, no foreign keys), `records_cursor`, `audit_cursor`, `audit_uploaded_rowid`, `linked_at`, `last_synced_at`, `last_error`. The cloud peer uses the existing `sync_baseline` and `sync_conflicts` tables with `peer_device_id = 'cloud:<workspace id>'`. The cloud's own tables are in `supabase/migrations` and described in `docs/CLOUD_SYNC.md`.

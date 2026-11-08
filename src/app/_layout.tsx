@@ -7,7 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { configureNotifications, onNotificationOpened } from "@/alerts/notifications";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
+import { CloudProvider } from "@/cloud/CloudProvider";
 import { NavItem } from "@/components/NavItem";
+import { useLayout } from "@/components/useLayout";
 import { colors, sizing } from "@/constants/theme";
 import { LockScreen } from "@/screens/LockScreen";
 import { LoadingScreen, RecoveryScreen, StorageErrorScreen } from "@/screens/StatusScreen";
@@ -51,6 +53,7 @@ function AccessGate() {
 function AppShell() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { navSideInset } = useLayout();
 
   // Show notifications while the app is open, and open the Alerts screen when one is tapped. The shell only exists while
   // the app is unlocked, so a tap on a locked phone first asks for the PIN.
@@ -60,9 +63,16 @@ function AppShell() {
   }, [router]);
 
   return (
+    <CloudProvider>
     <Tabs style={styles.root}>
       <TabSlot />
-      <TabList style={[styles.bar, { paddingBottom: insets.bottom + sizing.navBottomGap }]}>
+      <TabList
+        style={[
+          styles.bar,
+          // On a tablet the navigation items stay in a centered group; the line above them still spans the screen.
+          { paddingBottom: insets.bottom + sizing.navBottomGap, paddingHorizontal: navSideInset },
+        ]}
+      >
         <TabTrigger name="index" href="/" asChild>
           <NavItem label="Dashboard" icon="home-outline" />
         </TabTrigger>
@@ -84,8 +94,10 @@ function AppShell() {
         <TabTrigger name="alerts" href="/alerts" style={styles.hidden} />
         <TabTrigger name="reports" href="/reports" style={styles.hidden} />
         <TabTrigger name="backup" href="/backup" style={styles.hidden} />
+        <TabTrigger name="cloud" href="/cloud" style={styles.hidden} />
       </TabList>
     </Tabs>
+    </CloudProvider>
   );
 }
 

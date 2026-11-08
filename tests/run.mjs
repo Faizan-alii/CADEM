@@ -35,6 +35,22 @@ async function bundle(name) {
   return outfile;
 }
 
+// The cloud SQL tests run on PGlite (a real PostgreSQL in WebAssembly), which is an ES module, so they are bundled as ESM
+// and the package itself stays external.
+async function bundleEsm(name) {
+  const outfile = join(buildDir, `${name}.mjs`);
+  await esbuild({
+    entryPoints: [join(root, "tests", `${name}.test.ts`)],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    external: ["@electric-sql/pglite"],
+    outfile,
+    logLevel: "warning",
+  });
+  return outfile;
+}
+
 // One "phone" for the two-device tests: the whole data and sync layer, bundled twice so each copy has its own state and database.
 async function bundleDevice(name) {
   const outfile = join(buildDir, `${name}.cjs`);
@@ -84,6 +100,9 @@ const security = await bundle("security");
 const alerts = await bundle("alerts");
 const reports = await bundle("reports");
 const backup = await bundle("backup");
+const cloudUnits = await bundle("cloud.units");
+const cloudSql = await bundleEsm("cloud.sql");
+const cloudSync = await bundleEsm("cloud.sync");
 const twoDevices = await bundle("twodevices");
 const deviceA = await bundleDevice("deviceA");
 const deviceB = await bundleDevice("deviceB");
@@ -128,7 +147,12 @@ node("alerts: restart write (process 1)", alerts, { PHASE: "write", TEST_DB_FILE
 node("alerts: restart read (process 2)", alerts, { PHASE: "read", TEST_DB_FILE: alertRestart });
 node("reports: dates, summaries, CSV, PDF source, large data", reports);
 node("backup: encrypted file, integrity, restore, rollback, identity, large data", backup);
+node("cloud units: key safety, session storage, Wi-Fi-only rule, retry, saved choices", cloudUnits);
+node("cloud SQL: tables, row security, push/pull functions on real PostgreSQL (PGlite)", cloudSql);
 node("two devices: two-way sync between two separate databases", twoDevices, { DEVICE_A: deviceA, DEVICE_B: deviceB });
+const cloudDeviceA = await bundleDevice("cloudDeviceA");
+const cloudDeviceB = await bundleDevice("cloudDeviceB");
+node("cloud sync: two phones and a real PostgreSQL, upload, download, conflicts, retries", cloudSync, { DEVICE_A: cloudDeviceA, DEVICE_B: cloudDeviceB });
 
 const restart = dbFile("restart");
 const written = node("restart: write records (process 1)", database, { PHASE: "write", TEST_DB_FILE: restart });

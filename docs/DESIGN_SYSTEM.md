@@ -58,3 +58,7 @@ All visual values live in one file: `src/constants/theme.ts`. Components never h
 - `incidentStatusColors` in `theme.ts`: OPEN yellow, IN_PROGRESS orange, CLOSED grey. The marker is a square (triage markers are circles) and the status name is always written next to it.
 - `IncidentStatusBadge`, `IncidentCard` (colored bar, title, badge, short description, linked-victim count, updated time), `IncidentForm` (title and description; the status is changed on the details screen), `LinkedVictimRow` (victim with a two-step "Remove from incident").
 - Reused as they were: `ChoiceGroup` (filters and the status chooser), `TextField`, `Button`, `StatusIndicator`, `EmptyState`, `VictimCard` (link picker).
+
+## Responsive layout (tablet and landscape)
+
+Only the arrangement changes with the screen width; type sizes, touch targets (64 dp, 72 dp navigation), colors and wording never change. Content is a centered column of at most 900 dp (`CONTENT_MAX_WIDTH`). Bottom navigation items share at most 720 dp, centered. From 720 dp width card lists use two columns (`CardGrid`); below that, one column exactly as on a phone. Rules live in `src/components/useLayout.ts`.

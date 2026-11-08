@@ -8,3 +8,10 @@ export { createSupply, getSupply, listSupplies, updateSupply } from "../../src/d
 export { getOrCreateDeviceId, listOpenConflicts, readBaselines, readLocalRecords, getSyncRun } from "../../src/data/syncRepository";
 export { planImport, readSnapshot, readLocalState, runImport, resolveConflict } from "../../src/sync/importer";
 export { SyncSession, parseQr } from "../../src/sync/session";
+// Phase 15: cloud sync on this "phone".
+export { runCloudSync, readPendingChanges, countPendingChanges } from "../../src/cloud/engine";
+export { createCloudLink, getCloudLink, clearCloudLink, readLocalCounts, cloudPeerId } from "../../src/data/cloudRepository";
+export { CloudApiError } from "../../src/cloud/types";
+export { setAuditActor, listAuditEvents } from "../../src/data/auditRepository";
+export { restoreTables, buildBackupPayload } from "../../src/data/backupRepository";
+export { setVictimIncident } from "../../src/data/victimRepository";

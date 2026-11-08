@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, ScrollView, StyleSheet } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { CONTENT_MAX_WIDTH } from "@/components/useLayout";
 import { colors, spacing } from "@/constants/theme";
 
 type ScreenProps = {
@@ -16,7 +17,8 @@ type ScreenProps = {
 export function Screen({ children, standalone = false, keyboardAware = false }: ScreenProps) {
   const scroll = (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {children}
+      {/* On a tablet the content stays in a centered column of limited width; on a phone it fills the width as before. */}
+      <View style={styles.column}>{children}</View>
     </ScrollView>
   );
 
@@ -43,6 +45,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  column: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: "center",
     gap: spacing.lg,
   },
 });

@@ -4,6 +4,7 @@ import { StyleSheet, Text } from "react-native";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { CardGrid } from "@/components/CardGrid";
 import { SupplyCard } from "@/components/inventory/SupplyCard";
 import { Screen } from "@/components/Screen";
 import { ScreenHeading } from "@/components/ScreenHeading";
@@ -88,13 +89,15 @@ export default function InventoryList() {
             {supplies.length} {supplies.length === 1 ? "supply" : "supplies"} shown, {lowCount} low stock
             {supplies.length === PAGE_LIMIT ? `. Only the first ${PAGE_LIMIT} are listed; narrow the search to see others.` : ""}
           </Text>
-          {supplies.map((supply) => (
-            <SupplyCard
-              key={supply.id}
-              supply={supply}
-              onPress={() => router.push({ pathname: "/inventory/[id]", params: { id: supply.id } })}
-            />
-          ))}
+          <CardGrid>
+            {supplies.map((supply) => (
+              <SupplyCard
+                key={supply.id}
+                supply={supply}
+                onPress={() => router.push({ pathname: "/inventory/[id]", params: { id: supply.id } })}
+              />
+            ))}
+          </CardGrid>
         </>
       )}
     </Screen>

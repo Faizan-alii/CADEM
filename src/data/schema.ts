@@ -216,6 +216,24 @@ CREATE TABLE alert_states (
 CREATE UNIQUE INDEX uq_alert_open ON alert_states (alert_key) WHERE state <> 'RESOLVED';
 CREATE INDEX idx_alert_state ON alert_states (state, created_at);`,
   },
+  {
+    description: "Phase 15: link to a cloud account (new table only)",
+    sql: `-- Migration 7. ONE row at most: which cloud account and workspace this phone is linked to, and how far it has read.
+-- The records themselves, the pending changes and the agreements with the cloud are NOT here: they use the existing
+-- sync_baseline (peer = 'cloud:<workspace id>') and sync_conflicts tables. user_id / workspace_id are the cloud's ids;
+-- there is no foreign key because nothing local owns them. Tokens and passwords are never stored in the database.
+CREATE TABLE cloud_link (
+  slot INTEGER PRIMARY KEY CHECK (slot = 1),
+  user_id TEXT NOT NULL CHECK (length(user_id) > 0),
+  workspace_id TEXT NOT NULL CHECK (length(workspace_id) > 0),
+  records_cursor INTEGER NOT NULL DEFAULT 0 CHECK (records_cursor >= 0),
+  audit_cursor INTEGER NOT NULL DEFAULT 0 CHECK (audit_cursor >= 0),
+  audit_uploaded_rowid INTEGER NOT NULL DEFAULT 0 CHECK (audit_uploaded_rowid >= 0),
+  linked_at TEXT NOT NULL CHECK (linked_at GLOB '????-??-??T??:??:??.???Z'),
+  last_synced_at TEXT CHECK (last_synced_at IS NULL OR last_synced_at GLOB '????-??-??T??:??:??.???Z'),
+  last_error TEXT CHECK (last_error IS NULL OR length(last_error) <= 200)
+);`,
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

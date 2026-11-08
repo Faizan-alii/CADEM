@@ -5,6 +5,7 @@ import { StyleSheet, Text } from "react-native";
 import { Button } from "@/components/Button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ChoiceGroup";
 import { EmptyState } from "@/components/EmptyState";
+import { CardGrid } from "@/components/CardGrid";
 import { IncidentCard } from "@/components/incidents/IncidentCard";
 import { Screen } from "@/components/Screen";
 import { ScreenHeading } from "@/components/ScreenHeading";
@@ -127,13 +128,15 @@ export default function IncidentList() {
             {incidents.length} {incidents.length === 1 ? "incident" : "incidents"} shown
             {incidents.length === PAGE_LIMIT ? `. Only the first ${PAGE_LIMIT} are listed; narrow the search to see others.` : ""}
           </Text>
-          {incidents.map((incident) => (
-            <IncidentCard
-              key={incident.id}
-              incident={incident}
-              onPress={() => router.push({ pathname: "/incidents/[id]", params: { id: incident.id } })}
-            />
-          ))}
+          <CardGrid>
+            {incidents.map((incident) => (
+              <IncidentCard
+                key={incident.id}
+                incident={incident}
+                onPress={() => router.push({ pathname: "/incidents/[id]", params: { id: incident.id } })}
+              />
+            ))}
+          </CardGrid>
         </>
       )}
     </Screen>

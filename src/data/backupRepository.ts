@@ -113,6 +113,9 @@ export async function restoreTables(payload: BackupPayload, makeSafetyCopy: () =
       // The owner of this phone stays; every other rescuer is replaced by the backup's.
       await db.execAsync("DELETE FROM users_rescuers WHERE id NOT IN (SELECT rescuer_id FROM device_profile)");
       await db.execAsync("DELETE FROM sync_baseline");
+      // The audit rows are replaced, so "uploaded up to row N" would point at the wrong rows. Start again; the cloud
+      // ignores events it already has (same id), so nothing is duplicated.
+      await db.execAsync("UPDATE cloud_link SET audit_uploaded_rowid = 0");
 
       // 3. Put the backup in, parents first. The database's own CHECK rules and foreign keys judge every row.
       for (const table of BACKUP_TABLES) {
